@@ -74,6 +74,11 @@ export const STYLE_TEXT = `
   --npie-panel-fg: #18181f;
   --npie-panel-fg-2: #4a4a5c;
   --npie-panel-fg-3: #6f6f82;
+  /* 控件底/hover 层从面板自己的色阶派生，不再读 --dsw-alias-bg-layer-*：
+     后者跟随 dsh 宿主主题，和上面这组固定实色不同步，深色外观下会出现
+     「面板浅底 + 控件深底」的错配。派生色随面板色阶一起切换深浅。 */
+  --npie-panel-hover: color-mix(in srgb, var(--npie-panel-fg) 8%, transparent);
+  --npie-panel-layer: color-mix(in srgb, var(--npie-panel-fg) 5%, var(--npie-panel-bg));
   display: flex;
   flex-direction: column;
   width: min(720px, calc(100vw - 32px));
@@ -88,11 +93,14 @@ export const STYLE_TEXT = `
     0 32px 80px -20px color-mix(in srgb, var(--dsw-alias-label-primary, #000) 34%, transparent);
   animation: npie-search-rise 160ms cubic-bezier(0.2, 0.9, 0.3, 1);
 }
-/* 深色判定要走两条路：
+/* 深色判定要走三条路，任一命中就用深色高对比色：
    1) 系统深色（prefers-color-scheme）
-   2) NPIE 主题自己的深色变体（html[data-npie-variant=dark]）——
-      主题配色跟系统无关，用户的深色外观是它标记的，我的媒体查询抓不到。
-   任一命中就用深色高对比色。 */
+   2) dsh 全局外观深色（html[data-dsh-theme=dark]）——
+      用户在 dsh 通用设置里选的「深色」，记在这个属性上。
+   3) NPIE 配色深色变体（html[data-npie-variant=dark]）——
+      决定品牌色明暗，与 (2) 正交；两者之一为 dark 面板都该用深色。
+   曾经只判 (1)(3)：当外观是深色、而 NPIE 变体是默认 light 时，
+   (3) 不命中，面板停在浅色实色，和深色宿主错配，文字跟着看不清。 */
 @media (prefers-color-scheme: dark) {
   .npie-search-panel {
     --npie-panel-bg: #1c1c24;
@@ -102,6 +110,7 @@ export const STYLE_TEXT = `
     --npie-panel-fg-3: #a8a8ba;
   }
 }
+html[data-dsh-theme="dark"] .npie-search-panel,
 html[data-npie-variant="dark"] .npie-search-panel {
   --npie-panel-bg: #1c1c24;
   --npie-panel-surface: #262630;
@@ -176,7 +185,7 @@ html[data-npie-variant="dark"] .npie-search-panel {
   padding: 4px;
   border: 1px solid var(--dsw-alias-border-l1);
   border-radius: 10px;
-  background: var(--dsw-alias-bg-layer-1);
+  background: var(--npie-panel-layer);
   box-shadow: 0 8px 24px rgba(0,0,0,.12);
 }
 .npie-search-history-title {
@@ -190,7 +199,7 @@ html[data-npie-variant="dark"] .npie-search-panel {
   color: var(--npie-panel-fg-2); font: inherit; font-size: var(--npie-fs-meta);
   padding: 2px 4px; border-radius: 4px;
 }
-.npie-search-history-clear:hover { background: var(--dsw-alias-interactive-bg-hover, transparent); }
+.npie-search-history-clear:hover { background: var(--npie-panel-hover); }
 .npie-search-history-row {
   display: flex; align-items: center; gap: 8px;
   width: 100%; text-align: start;
@@ -198,7 +207,7 @@ html[data-npie-variant="dark"] .npie-search-panel {
   background: transparent; color: var(--npie-panel-fg);
   font: inherit; font-size: var(--npie-fs-body); cursor: pointer;
 }
-.npie-search-history-row:hover { background: var(--dsw-alias-interactive-bg-hover, transparent); }
+.npie-search-history-row:hover { background: var(--npie-panel-hover); }
 .npie-search-history-icon {
   flex: none; color: var(--npie-panel-fg-3);
 }
@@ -246,7 +255,7 @@ html[data-npie-variant="dark"] .npie-search-panel {
   cursor: pointer;
 }
 .npie-search-clear:hover {
-  background: var(--dsw-alias-interactive-bg-hover, transparent);
+  background: var(--npie-panel-hover);
   color: var(--npie-panel-fg);
 }
 .npie-search-clear:focus-visible,
@@ -287,7 +296,7 @@ html[data-npie-variant="dark"] .npie-search-panel {
   box-shadow: 0 2px 8px -3px color-mix(in srgb, var(--dsw-alias-brand-primary, #0a7) 40%, transparent);
 }
 .npie-search-tab:hover:not([aria-selected="true"]) {
-  background: var(--dsw-alias-interactive-bg-hover, transparent);
+  background: var(--npie-panel-hover);
   color: var(--npie-panel-fg);
   transform: translateY(-1px);
 }
@@ -297,7 +306,7 @@ html[data-npie-variant="dark"] .npie-search-panel {
   align-self: center;
   border: 1px solid var(--dsw-alias-border-l1);
   border-radius: 999px;
-  background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 70%, transparent);
+  background: var(--npie-panel-layer);
   color: var(--npie-panel-fg-2);
   font-family: inherit;
   font-size: var(--npie-fs-body);
@@ -361,8 +370,14 @@ html[data-npie-variant="dark"] .npie-search-panel {
      只要 active 带任何背景或色块，那行就会一直亮着。 */
   border-color: var(--npie-panel-fg-3);
 }
-.npie-search-row[data-archived="true"] {
-  opacity: 0.6;
+/* 归档态：只降文字强调，不整行降透明。
+   整行 opacity 会连标题/时间一起压暗，浅色下对比度掉到 4.5:1 以下；
+   用主题感知的 fg-3 表达"次要"，既保留视觉层级又保证可读。
+   归档语义另有 aria-label（"已归档，回车恢复"）承载，不靠颜色单独传达。 */
+.npie-search-row[data-archived="true"] .npie-search-title,
+.npie-search-row[data-archived="true"] .npie-search-time,
+.npie-search-row[data-archived="true"] .npie-search-snippet {
+  color: var(--npie-panel-fg-3);
 }
 .npie-search-row-head {
   display: flex;
@@ -411,7 +426,7 @@ html[data-npie-variant="dark"] .npie-search-panel {
   padding: 1px 7px;
   border: 1px solid var(--dsw-alias-border-l2, var(--dsw-alias-border-l1));
   border-radius: 4px;
-  background: var(--dsw-alias-interactive-bg-hover, transparent);
+  background: var(--npie-panel-hover);
   color: var(--npie-panel-fg);
   font-family: inherit;
   font-size: var(--npie-fs-body);
@@ -432,7 +447,7 @@ html[data-npie-variant="dark"] .npie-search-panel {
   padding: 8px;
   border: 1px solid var(--dsw-alias-border-l1);
   border-radius: 8px;
-  background: var(--dsw-alias-bg-layer-2, transparent);
+  background: var(--npie-panel-layer);
   font-size: var(--npie-fs-body);
 }
 .npie-search-event-count {
@@ -446,7 +461,7 @@ html[data-npie-variant="dark"] .npie-search-panel {
   border: none; background: transparent; color: inherit;
   font: inherit; padding: 4px 2px; cursor: pointer; border-radius: 4px;
 }
-.npie-search-event-row:hover { background: var(--dsw-alias-interactive-bg-hover, transparent); }
+.npie-search-event-row:hover { background: var(--npie-panel-hover); }
 .npie-search-event-seq { color: var(--dsw-alias-brand-primary, currentColor); font-variant-numeric: tabular-nums; flex: 0 0 auto; }
 .npie-search-event-type { color: var(--npie-panel-fg-2); flex: 0 0 auto; }
 .npie-search-event-text { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -485,7 +500,7 @@ html[data-npie-variant="dark"] .npie-search-panel {
   cursor: pointer;
 }
 .npie-search-more:hover {
-  background: var(--dsw-alias-interactive-bg-hover, transparent);
+  background: var(--npie-panel-hover);
 }
 .npie-search-empty {
   display: flex;
@@ -508,7 +523,7 @@ html[data-npie-variant="dark"] .npie-search-panel {
   gap: 16px;
   padding: 12px 20px;
   border-top: 1px solid var(--dsw-alias-border-l1);
-  background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 50%, transparent);
+  background: var(--npie-panel-layer);
   font-size: var(--npie-fs-meta);
   line-height: 16px;
   color: var(--npie-panel-fg-3);
@@ -519,7 +534,7 @@ html[data-npie-variant="dark"] .npie-search-panel {
   padding: 2px 5px;
   border-radius: 5px;
   border: 1px solid var(--dsw-alias-border-l2, currentColor);
-  background: var(--dsw-alias-bg-layer-1);
+  background: var(--npie-panel-layer);
   text-align: center;
   font-size: var(--npie-fs-meta);
   line-height: 14px;
@@ -539,7 +554,7 @@ html[data-npie-variant="dark"] .npie-search-panel {
   cursor: pointer;
 }
 .npie-search-export:hover {
-  background: var(--dsw-alias-interactive-bg-hover, transparent);
+  background: var(--npie-panel-hover);
   color: var(--npie-panel-fg);
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1285,15 +1300,15 @@ export function createSearchPanel(React) {
                 // 对话泡泡
                 h('path', {
                   d: 'M14 20a7 7 0 0 1 7-7h34a7 7 0 0 1 7 7v22a7 7 0 0 1-7 7H32l-10 9v-9a7 7 0 0 1-8-7z',
-                  fill: 'var(--dsw-alias-bg-layer-2)',
+                  fill: 'var(--npie-panel-layer)',
                   stroke: 'var(--dsw-alias-border-l2, currentColor)',
                   strokeWidth: 2,
                 }),
                 // 泡泡里的两个点
-                h('circle', { cx: 28, cy: 30, r: 2.4, fill: 'var(--dsw-alias-label-tertiary)' }),
-                h('circle', { cx: 40, cy: 30, r: 2.4, fill: 'var(--dsw-alias-label-tertiary)' }),
+                h('circle', { cx: 28, cy: 30, r: 2.4, fill: 'var(--npie-panel-fg-3)' }),
+                h('circle', { cx: 40, cy: 30, r: 2.4, fill: 'var(--npie-panel-fg-3)' }),
                 // 放大镜
-                h('circle', { cx: 58, cy: 56, r: 19, fill: 'var(--dsw-alias-bg-overlay)', stroke: 'var(--dsw-alias-brand-primary, currentColor)', strokeWidth: 3.5 }),
+                h('circle', { cx: 58, cy: 56, r: 19, fill: 'var(--npie-panel-layer)', stroke: 'var(--dsw-alias-brand-primary, currentColor)', strokeWidth: 3.5 }),
                 h('path', { d: 'M72 70 L86 84', stroke: 'var(--dsw-alias-brand-primary, currentColor)', strokeWidth: 5, strokeLinecap: 'round' }),
                 // 问号
                 h('path', {
