@@ -1,0 +1,10 @@
+# dsh-npie-search bundle patch —— 把插件行插进 profile 的组合树。
+#
+# 行 id（`npie-search`）是契约：宿主按 entry.id 定位这一行，
+# 插件详情页、停用/卸载都认它。改 id 要同步 README 里的安装说明。
+#
+# 这一版没有 config：面板宽度、每组条数、最近会话条数都是 src/ 顶部的常量。
+# 等真实使用反馈表明需要按人调参时再加 schema，不要先做一个没人调的旋钮。
+- insert:
+    - id: npie-search
+      name: 'dsh-npie-search'

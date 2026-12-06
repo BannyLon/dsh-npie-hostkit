@@ -1,0 +1,54 @@
+{
+  "name": "dsh-npie-notrace",
+  "version": "0.2.0",
+  "description": "关闭 DSH 的会话日志上传、插件清单上报、反馈遥测与桌面埋点，并去掉 DeepSeek 请求里的身份头和 dsh_* 字段；拦截域名可配置。",
+  "type": "module",
+  "license": "MIT",
+  "author": "habhy",
+  "private": false,
+  "exports": {
+    ".": "./index.js",
+    "./core.js": "./core.js",
+    "./guard.js": "./guard.js",
+    "./audit.js": "./audit.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "core.js",
+    "guard.js",
+    "audit.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "README.en.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-bundle",
+    "dsh-plugin",
+    "privacy",
+    "telemetry"
+  ],
+  "dependencies": {
+    "@deepseek-ai/schemastery": "3.19.0"
+  },
+  "dsh": {
+    "engines": {
+      "dsh": ">=0.1.2-alpha.2 || >=0.1.5-rc.2 || >=0.1.7-alpha.2"
+    },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}

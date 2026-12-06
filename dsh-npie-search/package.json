@@ -1,0 +1,60 @@
+{
+  "name": "dsh-npie-search",
+  "version": "0.1.0",
+  "description": "把 DeepSeek Harness 左侧栏那个原地展开的小搜索框，换成居中的会话搜索面板：标题与全文一起搜、按工作区分组、键盘全程可操作、命中词高亮。",
+  "type": "module",
+  "license": "MIT",
+  "author": "habhy",
+  "private": false,
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "build.mjs",
+    "src",
+    "cordis.patch.yml",
+    "icon.svg",
+    "README.md",
+    "README.en.md",
+    "LICENSE",
+    "locale/*.json"
+  ],
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "dsh-plugin",
+    "search",
+    "session",
+    "sidebar"
+  ],
+  "dsh": {
+    "engines": {
+      "dsh": ">=0.1.2-alpha.2 || >=0.1.5-rc.2 || >=0.1.7-alpha.2"
+    },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "build:check": "node build.mjs --check",
+    "test": "node build.mjs --check && node --test test/core.test.mjs test/degrade.test.mjs && node test/panel-probe.mjs",
+    "test:core": "node --test test/core.test.mjs",
+    "probe": "node test/panel-probe.mjs",
+    "check": "node build.mjs --check && node --test test/core.test.mjs test/degrade.test.mjs",
+    "prepare": "node build.mjs",
+    "test:degrade": "node --test test/degrade.test.mjs"
+  }
+}

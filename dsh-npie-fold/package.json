@@ -1,0 +1,68 @@
+{
+  "name": "dsh-npie-fold",
+  "version": "0.4.2",
+  "private": false,
+  "type": "module",
+  "description": "Fold oversized user messages in the DeepSeek Harness conversation stream, and collapse long pastes into a compact chip with a solid icon — hover it for a small scrollable preview card (full body still sent), with .md attachment and @path fallbacks, without touching session data.",
+  "license": "MIT",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "src",
+    "build.mjs",
+    "cordis.patch.yml",
+    "README.md",
+    "README.en.md",
+    "LICENSE",
+    "locale/*.json",
+    "icon.svg"
+  ],
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "dsh-plugin",
+    "conversation",
+    "collapse",
+    "paste",
+    "attachment",
+    "reference",
+    "quote",
+    "preview"
+  ],
+  "dsh": {
+    "compat": ">=0.2.2-rc.3 <0.3.0",
+    "engines": {
+      "dsh": ">=0.2.2-rc.3 <0.3.0"
+    },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-api-session-controller",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-renderer"
+      ]
+    }
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "build:check": "node build.mjs --check",
+    "test": "node build.mjs --check && node --test test/*.test.mjs",
+    "probe": "node test/bubble-probe.mjs && node test/paste-probe.mjs",
+    "probe:fold": "node test/bubble-probe.mjs",
+    "probe:paste": "node test/paste-probe.mjs"
+  }
+}

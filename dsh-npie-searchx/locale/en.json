@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Session Search Booster",
+    "description": "Host-side Remote service for the Session Search Panel: paginated cross-session full-text search (beyond the 20-item cap), in-session event search (including tool output), and event context reading."
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "No telemetry",
+    "description": "Turns off session-log uploads (including backfill and fork re-uploads), plugin inventory, feedback telemetry and desktop analytics, and strips identity headers and dsh_* fields from DeepSeek requests. Blocked hosts are configurable. Restart DSH after install. Does not cover update checks, sign-in device data, or anything the server already sees."
+  }
+}

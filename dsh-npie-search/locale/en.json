@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Session Search Panel",
+    "description": "Replaces the inline sidebar search with a centered panel: search titles and full text, grouped by workspace, fully keyboard-driven, with highlights, time filters and event navigation."
+  }
+}

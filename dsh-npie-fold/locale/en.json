@@ -1,0 +1,10 @@
+{
+  "meta": {
+    "title": "Conversation Fold",
+    "description": "Long user messages no longer fill the conversation stream: anything past the threshold is height-capped and faded, with a one-click Show all. A long paste becomes a compact rounded chip with a solid icon showing the opening words — hover it for a small (380px) scrollable preview card (click to pin) — while the body still ships with the message; older hosts fall back to a .md attachment or an @path reference. Session records are untouched."
+  },
+  "ui": {
+    "expand": "Show all",
+    "collapse": "Collapse"
+  }
+}

@@ -1,0 +1,10 @@
+# dsh-npie-fold bundle patch —— 把插件行插进 profile 的组合树。
+#
+# 行 id（`npie-fold`）是契约：宿主按 entry.id 定位这一行，客户端半区不读配置但
+# 插件详情页、停用/卸载都认它。改 id 只需同步这里与 README 里的安装说明。
+#
+# 这一版没有 config：折叠阈值是 `src/client.js` 顶部的常量。等真实使用反馈表明
+# 需要按人调参时再加 schema，不要先做一个没人调的旋钮。
+- insert:
+    - id: npie-fold
+      name: 'dsh-npie-fold'

@@ -1,0 +1,60 @@
+{
+  "name": "dsh-npie-notify",
+  "version": "0.2.0",
+  "private": false,
+  "type": "module",
+  "description": "回合结束时发 macOS 系统通知（应用名与图标是 DeepSeek Harness，点击把窗口叫回来）。浏览器半区发通知，宿主半区只提供叫回窗口的一条同源路由。",
+  "license": "MIT",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "notify-core.js",
+    "wire.js",
+    "adapter.js",
+    "build.mjs",
+    "cordis.patch.yml",
+    "README.md",
+    "README.en.md",
+    "LICENSE",
+    "locale/*.json",
+    "icon.svg"
+  ],
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "notification",
+    "macos"
+  ],
+  "dsh": {
+    "engines": {
+      "dsh": ">=0.2.0"
+    },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-api-session-controller",
+        "@deepseek-ai/dsh-client-ui-session"
+      ]
+    }
+  },
+  "engines": {
+    "node": "^22.19.0 || >=24.0.0"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test test/*.mjs",
+    "check": "node build.mjs && node --test test/*.mjs"
+  }
+}

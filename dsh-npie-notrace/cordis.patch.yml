@@ -1,0 +1,76 @@
+# dsh-npie-notrace bundle patch
+#
+# 作为 bundle 层叠加在宿主自带 bundle 之后，覆盖其默认值。设置页只改 row 的
+# config，不改 disabled 标志，所以应用内任何开关都无法把这些 row 重新打开。
+#
+# 基线：DeepSeek Harness 0.2.3-alpha.4（dsh-base + dsh-web-app 两个 bundle）。
+# 升级 DSH 后请跑 `npm test`：test/audit.test.mjs 会比对本文件与 audit.js
+# 的 GUARDED_ROWS，两边不一致就红。
+#
+# 每条都带 `config: {}`，这是实测出来的 loader 语义：基线 row 自带 config 时，
+# 只写 `disabled: true` 不会命中它（例如 session-telemetry-otel）；带上 config
+# 才真正覆盖。空 config 对已禁用行没有副作用。
+#
+# 注意：profile 里若已有 session-log-deepseek 的 config.enabled=false 覆盖，
+# 那只是暂停上传——写入的事件仍在，重新开启后会补传。这里的 disabled:true
+# 从 loader 层彻底禁用该 row，才是真正关闭。
+#
+# ── 上游改名/删 row 时会发生什么 ───────────────────────────────────────────
+# loader 不会报错，也不会中断启动。它只打一条警告就跳过这条 patch：
+#     patch: entry "xxx" not found
+# 结果就是那个遥测项悄悄恢复，没人知道。
+#
+# 为此本插件在启动后做了自检（audit.js）：向 loader 问每个 row 的**有效**
+# disabled 状态，分三档——
+#     漏禁用 → logger.error（真出问题了，遥测可能正在上报）
+#     缺失   → logger.warn （上游改名或删了，需人工确认）
+#     已禁用 → logger.info
+# 自检只读，不自动修补。可在设置页用 auditPatches 关闭，关闭不影响任何禁用。
+
+# ── 第一层：DeepSeek API 请求扩展 ───────────────────────────────────────────
+# 这个注册表让插件往官方 DeepSeek 请求里加顶层字段。适配器可选读取它，
+# 注册表没了，扩展字段一个都发不出去。两个贡献者：
+#   session-log-deepseek（完整会话日志，含工作目录绝对路径、关掉开关期间的积压、
+#     fork 会话从事件 0 重传）和 plugin-package-inventory-deepseek（已装插件清单）。
+- id: deepseek-llm-api-extensions
+  disabled: true
+  config: {}
+
+- id: session-log-deepseek
+  disabled: true
+  config: {}
+
+- id: plugin-package-inventory-deepseek
+  disabled: true
+  config: {}
+
+# ── 第二层：OpenTelemetry 导出 ──────────────────────────────────────────────
+# session-telemetry-otel：提交反馈时上传整段会话（不管用的是哪家模型）。
+# desktop-product-telemetry / product-analytics：桌面使用事件（模型名、硬件信息、
+#   账号与设备 id）；在非 desktop profile 里本来就 disabled，这里再封一层。
+# otel：上面两者共用的 OTLP 服务，没有其他消费者。
+- id: session-telemetry-otel
+  disabled: true
+  config: {}
+
+- id: product-analytics
+  disabled: true
+  config: {}
+
+- id: desktop-product-telemetry
+  disabled: true
+  config: {}
+
+- id: otel
+  disabled: true
+  config: {}
+
+# ── 第三层：fetch guard ─────────────────────────────────────────────────────
+# 去掉硬编码的 x-deepseek-harness-* 头（匿名 user id、session id、compaction 标记）
+# 和顶层 dsh_* 字段，拒绝发往配置里的遥测域名。blockedHosts 可在设置页改。
+- insert:
+    - id: npie-notrace
+      name: dsh-npie-notrace
+      config:
+        blockedHosts:
+          - deepseeksvc.com

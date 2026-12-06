@@ -1,0 +1,26 @@
+# dsh-npie-notify bundle patch —— 把插件行插进 profile 的组合树。
+#
+# 这一行的 id（`npie-notify`）是**契约**：宿主按 entry.id 服务设置命名空间
+# （`describe()` 用的是 entry.id，不是包名）。改 id 必须同时改客户端半区的 key。
+#
+# config 的默认值写在这里；用户要在 profile 的 cordis.patch.yml 里覆盖时，
+# 用同一个 id 再写一条（后应用的层覆盖前一层）：
+#   - id: npie-notify
+#     config:
+#       mode: always
+- insert:
+    - id: npie-notify
+      name: 'dsh-npie-notify'
+      config:
+        # off = 完全不弹；background = 仅当窗口不在前台；always = 每次都弹
+        # 默认给 always：先让你看得见它工作；日常用建议改回 background
+        mode: always
+        # 短于这个时长不打扰（毫秒）。先给 0：验证阶段连 2 秒的问答也要弹，
+        # 否则「没弹」分不清是没接上还是被时长闸挡了。确认能用后建议改回 8000。
+        minDurationMs: 0
+        # 子代理会话结束时是否也弹（默认否：一个任务里可能起好几个子代理）
+        includeSubagents: false
+        # DSH 弹出问题卡片 / 审批卡片、在等你操作时是否也弹（默认是）。
+        # 这一条和「回合结束」是两回事：它弹卡片时回合并**不会**结束，
+        # 只靠 running 变 false 的话，你人不在电脑前就永远不知道它在等。
+        notifyOnInput: true
