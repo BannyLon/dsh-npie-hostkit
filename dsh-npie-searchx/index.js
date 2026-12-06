@@ -113,11 +113,15 @@ export class NpieSearchXService extends TypertRemoteService {
     if (!visible.has(sessionId)) return { items: [], count: 0 }
     const provider = this.ctx.get('sessionQuery')
     const cap = Math.min(Math.max(1, Number(request.limit) || MAX_EVENTS), MAX_EVENTS)
+    const COUNT_CAP = 500   // 计数上限：用户展开时才跑，但仍不能无限翻页
 
     let cursor
     let pages = 0
     const items = []
-    while (items.length < cap && pages < MAX_PAGES) {
+    let total = 0
+    let exhausted = false
+    // 翻页策略：items 到 cap 后不再收集，但继续翻完以数出 total（封顶 COUNT_CAP）。
+    while (!exhausted && total < COUNT_CAP && pages < MAX_PAGES * 4) {
       signal?.throwIfAborted?.()
       pages++
       const page = await provider.searchEvents({
@@ -126,20 +130,21 @@ export class NpieSearchXService extends TypertRemoteService {
         limit: Math.min(cap, 20),
         ...(cursor === undefined ? {} : { cursor }),
       }, { signal })
+      const hits = page.items ?? []
+      total += hits.length
       for (const hit of (page.items ?? [])) {
-        items.push({
+        if (items.length < cap) items.push({
           seq: hit.seq,
           type: hit.type,
           time: hit.time,
           surface: hit.surface,
           snippet: String(hit.snippet ?? '').slice(0, MAX_SNIPPET),
         })
-        if (items.length >= cap) break
       }
       cursor = page.nextCursor
-      if (cursor === undefined || (page.items ?? []).length === 0) break
+      if (cursor === undefined || hits.length === 0) exhausted = true
     }
-    return { items, count: items.length }
+    return { items, count: items.length, total, hasMore: !exhausted }
   }
 
   /** 读取某条事件 + 前后上下文，用于「跳到那一轮」。 */
