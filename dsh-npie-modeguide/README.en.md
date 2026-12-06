@@ -22,7 +22,7 @@ one, with **two verifiable sentences** explaining why.
 One command for any **non-desktop** profile (web, …):
 
 ```sh
-dsh plugin --profile web add github:BannyLon/dsh-npie-hostkit#path:/modeguide
+dsh plugin --profile web add github:BannyLon/dsh-npie-hostkit#path:/dsh-npie-modeguide
 ```
 
 That command does two things, and it does not print the second one: pnpm adds the package to
