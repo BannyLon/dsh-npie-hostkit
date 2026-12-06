@@ -1,14 +1,23 @@
-# dsh-npie-modeguide
+<div align="center">
+
+<img src="../assets/hostkit-logo.svg" alt="NPIE Hostkit" width="72" />
+
+# dsh-npie-modeguide — Pick the right Agent preset in one sentence
 
 [![check](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml/badge.svg)](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml)
-[![license: MIT](https://img.shields.io/badge/license-MIT-6d3bf5.svg)](LICENSE)
-[![dsh](https://img.shields.io/badge/dsh-0.2.3--alpha.4%20%E5%B7%B2%E9%AA%8C%E8%AF%81-6d3bf5.svg)](https://www.npmjs.com/package/@deepseek-ai/dsh)
+[![license: MIT](https://img.shields.io/badge/license-MIT-6d3bf5.svg)](../LICENSE)
+[![dsh](https://img.shields.io/badge/dsh-0.2.3--alpha.4-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
+[![suite](https://img.shields.io/badge/part%20of-dsh--npie--hostkit-6d3bf5.svg)](../README.md)
 
-English | [中文](README.md)
+English · [中文](README.md)
 
-Not sure which of DeepSeek Harness's four Agent presets (Standard / PTC / Minimal /
-Creative) fits your task? Describe the task in one sentence and this plugin recommends
-one, with **two verifiable sentences** explaining why.
+</div>
+
+---
+
+Not sure which of DeepSeek Harness's four Agent presets (Standard / PTC / Minimal / Creative) fits your task? Describe the task in one sentence and this plugin recommends one, with **two verifiable sentences** explaining why.
+
+[← Back to dsh-npie-hostkit](../README.md)
 
 ## Version and compatibility
 
@@ -685,6 +694,12 @@ since the active mode may be a different one. There is no silent "nothing happen
 The session identity accepts both the slot's `sessionId` and the official `SessionSnapshot.id`.
 
 ## Installation (Desktop)
+
+**Recommended**: in DSH's **Plugins panel → Add plugin**, enter
+`github:BannyLon/dsh-npie-hostkit#path:/dsh-npie-modeguide`, then quit with `Cmd+Q` and reopen.
+
+The manual `package.json` edits below are the pre-panel approach, kept as an **advanced/development** option;
+regular users can use the panel above and skip editing any files.
 
 The `desktop` profile is managed exclusively by the Electron application;
 `dsh plugin --profile desktop add ...` is rejected. Three manual edits are required:
