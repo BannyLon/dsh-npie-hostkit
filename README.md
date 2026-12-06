@@ -1,31 +1,58 @@
+<div align="center">
+
+<img src="./assets/hostkit-logo.svg" alt="NPIE Hostkit" width="120" />
+
 # dsh-npie-hostkit
 
-**补齐和增强 DeepSeek Harness 宿主功能的插件套件。** 一个仓库，六个插件：想装哪个装哪个，也能一条命令全部装齐。
+**把 DeepSeek Harness 补齐成你想要的模样。**
 
-> 面向 DeepSeek Harness **0.2.3-alpha.4**（macOS 桌面端）实测；只通过 profile 挂载，不改 DSH 源码。
+六个小而专的插件，分别修补宿主的六处缺口。按需单装，也可一键全装；不改 DSH 源码，只通过 profile 挂载。
+
+[![check](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml/badge.svg)](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml)
+[![license](https://img.shields.io/badge/license-MIT-6d3bf5.svg)](./LICENSE)
+[![dsh](https://img.shields.io/badge/dsh-0.2.3--alpha.4-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
+[![platform](https://img.shields.io/badge/platform-macOS%20%7C%20Web-6d3bf5.svg)](https://github.com/BannyLon/dsh-npie-hostkit)
+
+</div>
+
+---
+
+## 为什么需要它
+
+DeepSeek Harness 把「一切皆插件」做到了极致，但默认体验里仍有一些空缺：超长消息把屏幕撑满、不知道该用哪个 Agent 预设、任务跑完了人不在电脑前却收不到通知、遥测默认上传、左侧会话搜索不好用……
+
+这个仓库不试图重做 DSH，只做**补位**：每个插件只解决一个具体问题，装与不装完全由你决定。
+
+- **只通过 profile 挂载**，不碰 DSH 安装目录里的源码。
+- **单装 / 全装同一套机制**：全装脚本只是把单装命令对每个插件各跑一次，不会产生重复注册冲突。
+- **有判据**：每个插件自带测试，CI 逐个跑，产物新鲜度也会校验。
 
 ## 插件一览
 
-| 插件 | 目录 | 作用 |
-|---|---|---|
-| 对话流折叠 | [`fold/`](./fold/) | 超长用户消息气泡限高渐隐、长文本粘贴收成可悬停查看的引用贴片 |
-| 模式推荐 | [`modeguide/`](./modeguide/) | 一句话判断该用哪个 Agent 预设，给两句可复核理由 |
-| 系统通知 | [`notify/`](./notify/) | 回合结束 / 等待你操作时发真正的系统通知，点击叫回窗口 |
-| 关闭遥测 | [`notrace/`](./notrace/) | 关掉会话日志上传、插件清单上报、反馈遥测与桌面埋点 |
-| 会话搜索面板 | [`search/`](./search/) | 居中会话搜索面板：标题+全文、工作区分组、键盘操作、命中高亮 |
-| 会话搜索服务 | [`searchx/`](./searchx/) | `search` 的宿主侧能力服务，跨会话分页与事件级检索 |
+| 插件 | 一句话 | 解决什么痛点 |
+| :--- | :--- | :--- |
+| [对话流折叠](./dsh-npie-fold/README.md) `fold` | 超长消息不再撑满屏幕 | 用户消息气泡无限高、长文本粘贴占满输入框 |
+| [模式推荐](./dsh-npie-modeguide/README.md) `modeguide` | 一句话判断该用哪个 Agent 预设 | 四个预设分不清，选错模式事倍功半 |
+| [系统通知](./dsh-npie-notify/README.md) `notify` | 回合结束 / 等你操作时弹真通知 | ⌘W 关窗后不知道任务何时完成或正在等你 |
+| [关闭遥测](./dsh-npie-notrace/README.md) `notrace` | 关掉会话日志上传与桌面埋点 | 默认上传会话日志、插件清单、反馈与产品分析 |
+| [会话搜索面板](./dsh-npie-search/README.md) `search` | 居中的全屏会话搜索面板 | 左侧栏原地展开的小搜索框不好用 |
+| [会话搜索服务](./dsh-npie-searchx/README.md) `searchx` | 面板的宿主侧检索能力 | 浏览器侧搜索只有 20 条上限、搜不到工具输出 |
 
-`search` 与 `searchx` 互为搭档：面板通过服务突破浏览器侧 20 条上限并检索工具输出；服务未装上面板也能用（自动退回宿主搜索）。
+> **`search` 与 `searchx` 是搭档**：面板通过服务突破浏览器侧 20 条上限并检索工具输出；只装面板也能用（会自动退回宿主搜索），但建议两者同装以获得完整体验。
 
-## 安装
+## 快速开始
 
-### 单装某一个
+### 环境要求
+
+- DeepSeek Harness **0.2.3-alpha.4**（macOS 桌面端）或兼容版本，且 `dsh` CLI 可用。
+- 六个插件均已在 0.2.3-alpha.4 实测通过测试。
+
+### 安装单个插件
 
 ```bash
+# 把 dsh-npie-fold 换成 dsh-npie-modeguide / dsh-npie-notify / dsh-npie-notrace / dsh-npie-search / dsh-npie-searchx 即可
 dsh plugin --profile desktop add github:BannyLon/dsh-npie-hostkit#path:/dsh-npie-fold
 ```
-
-把 `fold` 换成 `modeguide` / `notify` / `notrace` / `search` / `searchx` 即可。装 `search` 时建议连 `searchx` 一起装。
 
 ### 一键全装（推荐）
 
@@ -33,13 +60,13 @@ dsh plugin --profile desktop add github:BannyLon/dsh-npie-hostkit#path:/dsh-npie
 bash <(curl -fsSL https://raw.githubusercontent.com/BannyLon/dsh-npie-hostkit/main/install-all.sh)
 ```
 
-脚本只是把上面那条单装命令对 6 个目录各跑一次——全装和单装用的是**完全相同的机制**（每个插件独立注册），所以不会产生冲突，你之后想卸载其中某一个也直接：
+脚本只是把上面那条单装命令对六个插件各执行一次。**没有「集合包」这个独立实体**，所以全装和单装用的是完全相同的加载机制，二者不会冲突；之后想卸掉其中一个，直接：
 
 ```bash
 dsh plugin --profile desktop remove dsh-npie-fold
 ```
 
-## 从源码安装（开发）
+### 从源码安装（开发）
 
 ```bash
 git clone https://github.com/BannyLon/dsh-npie-hostkit.git
@@ -47,12 +74,42 @@ cd dsh-npie-hostkit
 bash install-all.sh --local "$PWD"
 ```
 
-`--local` 会用 `link:<绝对路径>` 装本地目录，改完源码强刷/重开即可生效，适合开发调试。
+`--local` 会用 `link:<绝对路径>` 挂本地目录，改完源码重开 DSH 即可生效。
+
+> 桌面端插件装完后需要 **完全退出 DSH 再打开**（`Cmd+Q`），浏览器强刷不够。
 
 ## 版本与适配
 
-每个插件目录的 README 都有独立的「版本与适配」段（中英双语），写明支持的 DSH 版本、实测版本和升级注意事项。统一结论：6 个插件均已在 **DSH 0.2.3-alpha.4** 跑通测试。
+每个插件目录的 README 都有独立的「版本与适配」段（中英双语），写明支持的 DSH 版本、实测结果和升级注意事项。本仓库的 CI 对每个插件独立跑测试。
 
-##  License
+## 目录结构
 
-MIT © Banny
+```text
+dsh-npie-hostkit/
+├── assets/hostkit-logo.svg      # 品牌标识
+├── dsh-npie-fold/               # 对话流折叠
+├── dsh-npie-modeguide/          # 模式推荐
+├── dsh-npie-notify/             # 系统通知
+├── dsh-npie-notrace/            # 关闭遥测
+├── dsh-npie-search/             # 会话搜索面板
+├── dsh-npie-searchx/            # 会话搜索服务
+└── install-all.sh               # 一键全装脚本
+```
+
+## 常见问题
+
+**Q：全装和单装会冲突吗？**
+不会。全装脚本执行的就是六条单装命令，每个插件独立注册自己的 loader id，没有第二个「集合包」参与。
+
+**Q：只装了 `search` 没装 `searchx` 会怎样？**
+面板正常工作，全文检索自动退回宿主 `sessions.search`（受 20 条上限影响），也搜不到工具输出。建议补装 `searchx`。
+
+**Q：`notrace` 会改 DSH 源码吗？**
+不会。它向 profile 叠加 patch 把遥测相关 row 设为 `disabled`，并在宿主进程包一层 fetch guard。DSH 升级后跑一次 `npm test` 可验证 row 是否仍对得上。
+
+**Q：装完不生效？**
+桌面端必须 `Cmd+Q` 完全退出再开。若仍不生效，用 `dsh plugin --profile desktop list` 确认插件已装且已启用。
+
+## 许可
+
+[MIT](./LICENSE) © Banny
