@@ -22,7 +22,7 @@
 ### 单装某一个
 
 ```bash
-dsh plugin --profile desktop add github:BannyLon/dsh-npie-hostkit#path:/fold
+dsh plugin --profile desktop add github:BannyLon/dsh-npie-hostkit#path:/dsh-npie-fold
 ```
 
 把 `fold` 换成 `modeguide` / `notify` / `notrace` / `search` / `searchx` 即可。装 `search` 时建议连 `searchx` 一起装。
