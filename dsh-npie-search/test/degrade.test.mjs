@@ -432,9 +432,7 @@ test('插槽注册失败不能连带跳过快捷键安装', async () => {
   // 这是真机上「面板能弹、但 ⌘K 永远不生效」的根因：
   // 上一版在插槽注册外面写 `catch { return }`，插槽一出问题整个函数当场返回，
   // installCommand 一行都跑不到。两件事互相独立，必须各自尝试。
-  const { Context } = await import(
-    '/Users/habhy/.npm-global/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/cordis/lib/index.js'
-  )
+  const { Context } = await import('@deepseek-ai/cordis')
   const exported = loadBundle()
   const log = []
   const ctx = new Context()
