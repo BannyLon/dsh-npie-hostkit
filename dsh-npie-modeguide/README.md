@@ -19,6 +19,8 @@
 
 [← 返回 dsh-npie-hostkit](../README.md)
 
+> 本插件是 dsh-npie-hostkit 的成员：一句话判断该用哪个 Agent 预设。
+
 ## 版本与适配
 
 - **支持范围**：`package.json` 的 `dsh.engines.dsh` 声明为 `>=0.1.2-alpha.2 || >=0.1.5-rc.2 || >=0.1.7-alpha.2`，覆盖 0.2.3-alpha.4。
