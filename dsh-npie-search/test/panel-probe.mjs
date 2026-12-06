@@ -384,12 +384,10 @@ function buildFixture() {
         const before = state.openedSessions.length
         evRows[0].click()
         await wait(80)
-        // 点事件现在要真正打开所属会话（不再只是面板里显示一行文字）
-        check('event-opens-session', state.openedSessions.length === before + 1,
-          'opened=' + JSON.stringify(state.openedSessions))
-        // 定位意图记到全局，供会话视图后续 loadThrough 消费
-        check('event-jump-recorded', window.__npieSearchJump !== undefined
-          && typeof window.__npieSearchJump.seq === 'number')
+        // 点事件要调 onLocateEvent（真实定位链路），不再写无人消费的全局变量。
+        check('event-locate-called', state.located.length === 1
+          && typeof state.located[state.located.length - 1].seq === 'number',
+          'located=' + JSON.stringify(state.located))
       }
     }
 
@@ -408,6 +406,7 @@ const PROBE_STATE = `
 export const state = {
   open: false,
   openedSessions: [],
+  located: [],
   restored: [],
 }
 `
@@ -469,6 +468,7 @@ function Harness() {
       open,
       onClose: () => setOpen(false),
       onOpenSession: (id) => { state.openedSessions.push(id); setOpen(false) },
+      onLocateEvent: (id, seq) => { state.located.push({ id, seq }); setOpen(false) },
       onRestoreArchived: (id) => { state.restored.push(id); setOpen(false) },
       getRows: () => visible,
       getWorkspaces: () => workspaces,
@@ -654,7 +654,7 @@ async function main() {
     'esc-clears', 'esc-closes',
     'enter-opens', 'enter-closes', 'archived-tab-shows',
     'time-select-present', 'time-filter-works',
-    'event-btn-present', 'event-list-shows', 'event-opens-session', 'event-jump-recorded',
+    'event-btn-present', 'event-list-shows', 'event-locate-called',
     'traffic-lights', 'dots-visible', 'close-btn-present',
     'selected-tab-contrast', 'panel-fg-token', 'panel-bg-opaque', 'row-bg-solid', 'row-no-bg-transition', 'dark-variant-supported', 'close-btn-works', 'drag-handle', 'titlebar-fills', 'drag-scoped', 'search-row-aligned',
     'drag-moves-while-held', 'drag-stops-on-release',
