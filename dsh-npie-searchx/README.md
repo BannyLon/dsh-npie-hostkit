@@ -17,6 +17,8 @@
 
 [← 返回 dsh-npie-hostkit](../README.md)
 
+> 本插件是 dsh-npie-hostkit 的成员：为 search 面板提供宿主侧检索服务。
+
 ## 安装
 
 本插件**必须配合** `dsh-npie-search` 一起用。单独装它没有界面。
