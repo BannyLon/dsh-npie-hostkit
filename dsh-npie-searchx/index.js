@@ -163,11 +163,47 @@ export class NpieSearchXService extends TypertRemoteService {
     // 按 seq 相对 target 拆成前后两段。
     const brief = (e) => ({ seq: e.seq, type: e.type, time: e.time, surface: e.surface })
     const events = Array.isArray(window.events) ? window.events : []
+    // 精确行定位：按宿主 Conversation 的 conversationContextKey(kind, id) 规则，
+    // 算出目标事件在 Chat DOM 上的 data-chat-node-key。客户端用它直接 scrollIntoView，
+    // 不再只能滚到「轮首」。规则与 dsh-client-ui-conversation/src/client/contract/
+    // conversation.ts 的 conversationContextKey 一致：`${kind.length}:${kind}${id}`。
+    const anchorKey = anchorKeyForEvent(target)
     return {
       target: brief(target),
+      anchorKey,
       before: events.filter(e => e.seq < target.seq).map(brief),
       after: events.filter(e => e.seq > target.seq).map(brief),
     }
+  }
+}
+
+/** 与宿主 conversationContextKey 相同的拼接规则。 */
+export function contextKey(kind, id) {
+  return `${kind.length}:${kind}${id}`
+}
+
+/**
+ * 由完整事件算出它在 Chat 视图里的稳定 node key。
+ * 覆盖搜索命中的三类主要事件：tool/call、tool/result、user/message、assistant/message。
+ * 其它类型返回 null，调用方降级到轮首定位。
+ */
+export function anchorKeyForEvent(event) {
+  if (event === null || typeof event !== 'object') return null
+  const data = event.data
+  if (data === null || typeof data !== 'object') return null
+  switch (event.type) {
+    case 'tool/call':
+      return typeof data.callId === 'string' && data.callId !== ''
+        ? contextKey('tool-call', data.callId) : null
+    case 'tool/result': {
+      const callId = data.message?.source?.callId
+      return typeof callId === 'string' && callId !== ''
+        ? contextKey('tool-call', callId) : null
+    }
+    case 'user/message':
+      return data.id !== undefined ? contextKey('input-message', String(data.id)) : null
+    default:
+      return null
   }
 }
 
