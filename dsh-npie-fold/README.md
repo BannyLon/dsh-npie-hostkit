@@ -1,8 +1,60 @@
-# dsh-npie-fold
+<div align="center">
 
-**把撑满整屏的超长用户消息收起来，并把长文本粘贴收成一枚「只露正文开头、悬停能滚看全文」的胶囊：超长气泡限高渐隐，超长粘贴只占一枚引用贴片，全文随消息一起发出去 —— 不动会话记录。**
+<img src="../assets/hostkit-logo.svg" alt="NPIE Hostkit" width="72" />
 
-dsh 桌面端有两个相邻的体验缺口：用户消息气泡在宿主里**没有任何高度限制**（助手过程会折叠、工具结果会折叠，唯独你自己发的那几千字整段平铺），输入框也**照单全收**任何长度的粘贴。这个插件只补这两处，别的一概不碰。
+# dsh-npie-fold — 对话流折叠：超长用户消息限高渐隐，长文本粘贴成引用胶囊
+
+[![check](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml/badge.svg)](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml)
+[![license](https://img.shields.io/badge/license-MIT-6d3bf5.svg)](../LICENSE)
+[![dsh](https://img.shields.io/badge/dsh-0.2.3--alpha.4-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
+[![suite](https://img.shields.io/badge/part%20of-dsh--npie--hostkit-6d3bf5.svg)](../README.md)
+
+</div>
+
+---
+
+把撑满整屏的超长用户消息收起来，并把长文本粘贴收成一枚「只露正文开头、悬停能滚看全文」的胶囊：超长气泡限高渐隐，超长粘贴只占一枚引用贴片，全文随消息一起发出去 —— 不动会话记录。dsh 桌面端有两个相邻的体验缺口：用户消息气泡在宿主里**没有任何高度限制**（助手过程会折叠、工具结果会折叠，唯独你自己发的那几千字整段平铺），输入框也**照单全收**任何长度的粘贴；这个插件只补这两处，别的一概不碰。
+
+[← 返回 dsh-npie-hostkit](../README.md)
+
+## 它能做什么
+
+- **气泡按真实高度判定，不按字符数猜**：字符数只是前置门槛（默认 800 字），真正决定折的是渲染高度。一行 900 字符的代码在宽列里可能只有 3 行，不该折。
+- **限高 + 底部渐隐 + 一键展开**：折叠高度随视口自适应（视口的 32%，夹在 180–280px，约 10 行正文）；按钮写明字数（`展开全文 · 共 3.2 千字`），语言跟随宿主 locale 服务而不是启动时的 `<html lang>`；`aria-expanded` 同步；DOM 被重渲染换掉后按文本指纹还原展开态。
+- **长文本粘贴收成一枚小贴片，只露正文开头**：超过 1200 字或 16 行时，正文交给宿主的引用节点（`input.insertQuote(text, summary)`）——输入框里只多一枚**灰底圆角、左侧实心小方块图标**的贴片，文字是「正文前十四个字…」，**没有序号前缀、也不是整枚刷蓝的超链接**；正文原样随消息发出去，不落盘、不变成要模型再读一遍的文件。
+- **悬停即预览，小卡也能滚到底**：宿主的悬停气泡只装得下几行，这里补一张**贴在胶囊正上方、宽 380px、最高 320px** 的全文卡（字数、行数、可滚动、可选中复制）。鼠标停 140ms 弹出，移进卡里继续滚不会被打断，移开 240ms 收起；点一下则钉住，方便点「展开到输入框编辑」。浮层期间宿主那层小气泡被临时压掉，两层不叠。卡小之后才不会把下面的对话整片盖住。
+- **绝不吞内容**：会话定位失败、控制器不可用、宿主拒插、写入失败任一情况，都把原文还原给编辑器；附件被拒时会先释放刚造的草稿，不留隐形上传。老宿主没有 `insertQuote` 才退到 `.md` 附件 chip，再退到落盘 + `@path` 引用。
+
+## 安装
+
+**桌面端（推荐）**：desktop profile 由 Electron 独占管理，CLI 直接操作它会报 `error: profile "desktop" is managed exclusively by the Electron application`。请在 DSH 的 **Plugins 面板 → Add plugin** 里填写：
+
+```
+github:BannyLon/dsh-npie-hostkit#path:/dsh-npie-fold
+```
+
+**CLI（仅 web 等非 desktop profile）**：
+
+```bash
+dsh plugin --profile web add github:BannyLon/dsh-npie-hostkit#path:/dsh-npie-fold
+```
+
+一键装齐六个插件的脚本（**面向非 desktop profile**；脚本默认 desktop 不可用，请勿在桌面端用）：
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/BannyLon/dsh-npie-hostkit/main/install-all.sh)
+```
+
+桌面端装完后需要 **Cmd+Q 完全退出 DeepSeek Harness 再打开**，强刷浏览器不够。
+
+卸载（web 等非 desktop profile）：`dsh plugin --profile web remove dsh-npie-fold`；桌面端在 Plugins 面板里移除。
+
+## 怎么用
+
+- 超长用户消息气泡按渲染高度限高、底部渐隐；点按钮展开全文，再点折回，重渲染后展开态按文本指纹还原。
+- 一次粘贴超过 1200 字或 16 行时，输入框里只留一枚灰底圆角贴片（显示正文前十四字…），**正文原样随消息发出去**，不用再开文件。
+- 鼠标停在胶囊上 140ms 弹出全文卡（可滚动、可选中复制）；移进卡里继续滚不会被打断，移开 240ms 收起；点一下钉住，方便点「展开到输入框编辑」把正文改回普通文本（草稿里有别的内容时该按钮禁用）。
+- 老宿主没有 `insertQuote` 时自动退到 `.md` 附件 chip，再退到落盘 + `@path` 引用；哪一步失败都会把原文还原到输入框。
 
 ## 版本与适配
 
@@ -11,15 +63,7 @@ dsh 桌面端有两个相邻的体验缺口：用户消息气泡在宿主里**�
 - **React 19**：0.2.3-alpha.2 起宿主客户端改为 React 19。本插件不接管 React 子树，只在气泡父节点追加按钮、从 fiber 链读取 `sessionId`，不调用任何 React API；全局 `React` 缺失时优雅降级，因此跨 React 18/19 不需改动。
 - **构建产物**：`client.js` 由 `build.mjs` 生成，头部带 `source-sha1`。从 Git 安装时不会跑构建，仓库内提交的 `client.js` 即最终产物；改源码后须 `node build.mjs --check` 自检一致性。
 
-## 核心特性
-
-- **气泡按真实高度判定，不按字符数猜**：字符数只是前置门槛（默认 800 字），真正决定折的是渲染高度。一行 900 字符的代码在宽列里可能只有 3 行，不该折。
-- **限高 + 底部渐隐 + 一键展开**：折叠高度随视口自适应（视口的 32%，夹在 180–280px，约 10 行正文）；按钮写明字数（`展开全文 · 共 3.2 千字`），语言跟随宿主 locale 服务而不是启动时的 `<html lang>`；`aria-expanded` 同步；DOM 被重渲染换掉后按文本指纹还原展开态。
-- **长文本粘贴收成一枚小贴片，只露正文开头**：超过 1200 字或 16 行时，正文交给宿主的引用节点（`input.insertQuote(text, summary)`）——输入框里只多一枚**灰底圆角、左侧实心小方块图标**的贴片，文字是「正文前十四个字…」，**没有序号前缀、也不是整枚刷蓝的超链接**；正文原样随消息发出去，不落盘、不变成要模型再读一遍的文件。
-- **悬停即预览，小卡也能滚到底**：宿主的悬停气泡只装得下几行，这里补一张**贴在胶囊正上方、宽 380px、最高 320px** 的全文卡（字数、行数、可滚动、可选中复制）。鼠标停 140ms 弹出，移进卡里继续滚不会被打断，移开 240ms 收起；点一下则钉住，方便点「展开到输入框编辑」。浮层期间宿主那层小气泡被临时压掉，两层不叠。卡小之后才不会把下面的对话整片盖住。
-- **绝不吞内容**：会话定位失败、控制器不可用、宿主拒插、写入失败任一情况，都把原文还原给编辑器；附件被拒时会先释放刚造的草稿，不留隐形上传。老宿主没有 `insertQuote` 才退到 `.md` 附件 chip，再退到落盘 + `@path` 引用。
-
-## How It Works
+## 工作方式
 
 | 能力接缝 | 宿主提供 | 本插件负责 |
 |---|---|---|
@@ -35,24 +79,11 @@ dsh 桌面端有两个相邻的体验缺口：用户消息气泡在宿主里**�
 
 **状态机**：`折叠` —点击→ `展开` —点击→ `折叠`；粘贴链路是 `待判 → 已拦下 → 已插胶囊／已挂附件／已插引用` 或 `已还原`，没有第三种中间态；预览卡是 `关 —悬停 140ms→ 开（离开 240ms 收）`、`关 —点击→ 钉住`，草稿里有别的内容时只读不展开。
 
-## 安装
-
-```bash
-# 1. 建链接（已有插件的目录约定）
-ln -s /path/to/dsh-npie-fold ~/.dsh/profiles/desktop/node_modules/dsh-npie-fold
-
-# 2. profile 的 package.json：dependencies 加 link 依赖，dsh.profile.bundles 加包名
-#    "dsh-npie-fold": "link:/path/to/dsh-npie-fold"
-#    "dsh-npie-fold",
-
-# 3. 完全退出（⌘Q）并重启 DeepSeek Harness
-```
-
-正常路径（引用胶囊）不写盘：正文就在草稿里，`insertQuote` 之后由宿主随消息发出去。只有在没有 `insertQuote` 的老宿主上，落盘的兜底贴片才出现在 `~/.dsh/dsh-npie-fold/pastes/`（跟随 `DSH_HOME`），每次写入顺手清掉 14 天前的旧文件。附件路径的文件由宿主自己的上传服务保存，插件不碰它的存储。
+**落盘**：正常路径（引用胶囊）不写盘：正文就在草稿里，`insertQuote` 之后由宿主随消息发出去。只有在没有 `insertQuote` 的老宿主上，落盘的兜底贴片才出现在 `~/.dsh/dsh-npie-fold/pastes/`（跟随 `DSH_HOME`），每次写入顺手清掉 14 天前的旧文件。附件路径的文件由宿主自己的上传服务保存，插件不碰它的存储。
 
 ## 回滚
 
-删掉 `dsh.profile.bundles` 里的 `dsh-npie-fold` 一行、`dependencies` 里的 link 行、`node_modules/dsh-npie-fold` 链接，重启即可。插件卸载时会主动摘掉自己写过的属性、按钮、预览浮层与标记，不需要清缓存。已经发出去的消息与附件由宿主保存，卸载插件不会删除。
+标准卸载命令见「安装」一节。若当初是手动 `link:` 安装，还需删掉 `dsh.profile.bundles` 里的 `dsh-npie-fold` 一行、`dependencies` 里的 link 行、`node_modules/dsh-npie-fold` 链接，重启即可。插件卸载时会主动摘掉自己写过的属性、按钮、预览浮层与标记，不需要清缓存。已经发出去的消息与附件由宿主保存，卸载插件不会删除。
 
 ## 已知边界
 
@@ -77,3 +108,7 @@ node test/bubble-probe.mjs  # 真 Chrome：折叠 / 展开 / 重建
 node test/paste-probe.mjs   # 真 Chrome：胶囊 / 悬停预览与滚动 / 展开编辑 / 附件与兜底 / 三种还原
 node test/paste-probe.mjs --self-check  # 拆掉拦截守卫，判据必须变红
 ```
+
+## 许可
+
+[MIT](../LICENSE) © Banny
