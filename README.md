@@ -47,23 +47,29 @@ DeepSeek Harness 把「一切皆插件」做到了极致，但默认体验里仍
 - DeepSeek Harness **0.2.3-alpha.4**（macOS 桌面端）或兼容版本，且 `dsh` CLI 可用。
 - 六个插件均已在 0.2.3-alpha.4 实测通过测试。
 
-### 安装单个插件
+### 安装到桌面端（推荐）
 
-```bash
-# 把 dsh-npie-fold 换成 dsh-npie-modeguide / dsh-npie-notify / dsh-npie-notrace / dsh-npie-search / dsh-npie-searchx 即可
-dsh plugin --profile desktop add github:BannyLon/dsh-npie-hostkit#path:/dsh-npie-fold
+桌面端的 profile 由 Electron 应用独占管理，CLI 无法直接安装。请在 DSH 的 **Plugins 面板 → Add plugin** 里填入单个插件的 Git 地址：
+
+```text
+github:BannyLon/dsh-npie-hostkit#path:/dsh-npie-fold
 ```
 
-### 一键全装（推荐）
+把 `dsh-npie-fold` 换成 `dsh-npie-modeguide` / `dsh-npie-notify` / `dsh-npie-notrace` / `dsh-npie-search` / `dsh-npie-searchx` 即可安装其它插件。装完 **完全退出 DSH 再打开**（`Cmd+Q`），浏览器强刷不够。
+
+### 安装到 web / 其它非 desktop profile（CLI）
 
 ```bash
+# 单个
+dsh plugin --profile web add github:BannyLon/dsh-npie-hostkit#path:/dsh-npie-fold
+# 一键六个（脚本只适用于非 desktop profile）
 bash <(curl -fsSL https://raw.githubusercontent.com/BannyLon/dsh-npie-hostkit/main/install-all.sh)
 ```
 
-脚本只是把上面那条单装命令对六个插件各执行一次。**没有「集合包」这个独立实体**，所以全装和单装用的是完全相同的加载机制，二者不会冲突；之后想卸掉其中一个，直接：
+脚本只是把单装命令对六个插件各执行一次。**没有「集合包」这个独立实体**，全装和单装用的是完全相同的加载机制，不会冲突；卸载单个：
 
 ```bash
-dsh plugin --profile desktop remove dsh-npie-fold
+dsh plugin --profile web remove dsh-npie-fold
 ```
 
 ### 从源码安装（开发）
@@ -71,12 +77,10 @@ dsh plugin --profile desktop remove dsh-npie-fold
 ```bash
 git clone https://github.com/BannyLon/dsh-npie-hostkit.git
 cd dsh-npie-hostkit
-bash install-all.sh --local "$PWD"
+bash install-all.sh --local "$PWD" --profile web
 ```
 
-`--local` 会用 `link:<绝对路径>` 挂本地目录，改完源码重开 DSH 即可生效。
-
-> 桌面端插件装完后需要 **完全退出 DSH 再打开**（`Cmd+Q`），浏览器强刷不够。
+`--local` 用 `link:<绝对路径>` 挂本地目录，改完源码重开 DSH 即可生效。
 
 ## 版本与适配
 
