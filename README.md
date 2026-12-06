@@ -8,6 +8,8 @@
 
 六个小而专的插件，分别修补宿主的六处缺口。按需单装，也可一键全装；不改 DSH 源码，只通过 profile 挂载。
 
+每个插件都有独立的中英 README，包含安装、配置、版本适配与已知边界。
+
 [![check](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml/badge.svg)](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml)
 [![license](https://img.shields.io/badge/license-MIT-6d3bf5.svg)](./LICENSE)
 [![dsh](https://img.shields.io/badge/dsh-0.2.3--alpha.4-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
