@@ -56,5 +56,8 @@
     "check": "node build.mjs --check && node --test test/core.test.mjs test/degrade.test.mjs",
     "prepare": "node build.mjs",
     "test:degrade": "node --test test/degrade.test.mjs"
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "^4.2.0-alpha.3"
   }
 }
