@@ -1,3 +1,4 @@
+# 不提交依赖、系统垃圾与工具缓存
 node_modules/
 .DS_Store
 *.log
