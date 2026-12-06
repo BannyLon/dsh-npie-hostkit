@@ -7,6 +7,7 @@
 #   bash install-all.sh --profile <其它profile>  # 指定其它非 desktop profile
 #   bash install-all.sh --local /path/to/repo    # 从本地仓库 link: 安装（开发用）
 set -euo pipefail
+# 本脚本对每个插件独立调用 dsh plugin add；全装与单装机制一致。
 
 PROFILE="web"
 PLUGINS=(fold modeguide notify notrace search searchx)
