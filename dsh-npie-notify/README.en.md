@@ -1,29 +1,31 @@
-# dsh-npie-notify
+<div align="center">
 
-**Sends a real system notification when DSH finishes a turn or gets stuck with a pending interaction** — the app name and icon are DeepSeek Harness, and one click brings the window back.
+<img src="../assets/hostkit-logo.svg" alt="NPIE Hostkit" width="72" />
 
-## Version and compatibility
+# dsh-npie-notify — System notifications: a real pop-up when a turn finishes or you're needed, click to bring the window back
 
-- **Supported range**: `package.json` declares `dsh.engines.dsh` as `>=0.2.0`, covering the entire 0.2.x series.
-- **Tested version**: All tests pass on DeepSeek Harness **0.2.3-alpha.4** (macOS desktop) (44 tests all green).
-- **Key adaptation in 0.2.3**: From 0.2.3 on, "pending interaction" is provided by a standalone Cordis service `uiSession.sessionStatus`. This plugin obtains it with `ctx.inject(['uiSession', 'uiSession.sessionStatus'], ...)`; when the injection is unavailable, it automatically falls back to the `api-session/status` channel. Older versions read `sessionStatus` as a property of `uiSession`, which throws an error — this plugin avoids that.
-- **Route authentication**: From 0.2.3 on, WebServer routes require authentication by default. This plugin's trust boundary uses **the session cookie that only the main process can inject** (on the desktop, under `dsh-app://app`, `Origin`/`Host` are removed by the forwarding layer, so you cannot rely on comparing same-origin), and it was measured to work correctly under 0.2.3-alpha.4.
-- **Build artifact**: `client.js` is generated inline by `build.mjs`, with `source-sha1` in its header; a Git install pulls the artifact already committed in the repository and does not run a build.
+[![check](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml/badge.svg)](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml)
+[![license](https://img.shields.io/badge/license-MIT-6d3bf5.svg)](../LICENSE)
+[![dsh](https://img.shields.io/badge/dsh-0.2.3--alpha.4-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
+[![suite](https://img.shields.io/badge/part%20of-dsh--npie--hostkit-6d3bf5.svg)](../README.md)
 
-## Two triggers (both are required)
+</div>
 
-| When it pops up | Criterion | Message |
-|---|---|---|
-| Turn finished | `running` changes from true to false | title = session name, body = `Completed · Took 3 min 12 sec` |
-| **Pending interaction** | `pendingInteraction` changes from "none" to "present" | title = session name, body = `Waiting for your answer` / `Waiting for you to confirm the plan` / `Waiting for your approval of an operation` |
+---
 
-The second one is not just a nice-to-have: **after DSH pops up a question card / approval card, the turn does not end** (`running` stays true). If you only subscribe to `api-session/status`, the fact that "it is waiting for you" simply does not exist in the signal — if you are not at the computer, you will never know it is waiting, and it really is waiting.
+Turns "the task is done" and "it is waiting for you" into a real system notification: the app name and icon are DeepSeek Harness, and one click brings the window back. On the desktop, `⌘W` closing the window does not quit and the backend keeps running — without this notification you have no way of knowing when it finishes or when it is waiting for you.
 
-"Pending interaction" goes through `uiSession.sessionStatus` (`{ getSnapshot, subscribe }` from `@deepseek-ai/dsh-client-ui-session`; the snapshot is `Map<sessionId, { running, pendingInteraction, completionUnread }>`) — this single source gives both running and pendingInteraction, and deduplicates internally. "Turn finished" additionally has `api-session/status` as a fallback; feeding both channels at once is safe (the state machine is idempotent).
+[← Back to dsh-npie-hostkit](../README.md)
 
-## Why it is needed
+## What it does
 
-The DSH desktop app (`com.deepseek.dsh`) has **no** "task completed" notification:
+- **Two triggers, both required**: `running` changing from true to false means "turn finished"; `pendingInteraction` changing from "none" to "present" means "waiting for your input". Title = session name; body is `Completed · Took 3 min 12 sec` and `Waiting for your answer` / `Waiting for you to confirm the plan` / `Waiting for your approval of an operation`, respectively.
+- **It is a real system notification**: it goes through the renderer's `new Notification(...)`, so it carries DSH's own app name, icon, click behavior, and "Do Not Disturb" policy; clicking it requests the window back via `POST /api/npie-notify/focus`.
+- **"Waiting for you" is not guessed**: `uiSession.sessionStatus` (`{ getSnapshot, subscribe }` from `@deepseek-ai/dsh-client-ui-session`; the snapshot is `Map<sessionId, { running, pendingInteraction, completionUnread }>`) gives both running and pendingInteraction from one source and deduplicates internally. "Turn finished" additionally has `api-session/status` as a fallback; feeding both channels at once is safe (the state machine is idempotent).
+- **One single criterion for whether to pop up**: `notify-core.js` returns `{ok, reason}`, and exactly which gate blocked it is written to the log.
+- **Three modes + diagnostic log**: `off` / `background` / `always`, with one JSON event per line in `~/.dsh/npie-notify.log`.
+
+Why it is needed — the DSH desktop app (`com.deepseek.dsh`) has **no** "task completed" notification:
 
 - The Electron main process `lib/main.js` has only one `new Notification(...)` in the whole file, serving "mandatory update package downloaded", and `silent: true`;
 - No `requestUserAttention` (Dock bounce), no `app.dock.setBadge` (badge);
@@ -31,44 +33,37 @@ The DSH desktop app (`com.deepseek.dsh`) has **no** "task completed" notificatio
 - `new Notification` appears **0 times** in all `@deepseek-ai/dsh-client-*` artifacts;
 - And `⌘W` closing the window **does not quit** (`close` is `preventDefault`ed and redirected to `hideMainWindow`); the backend keeps running, and you have no way at all to know when the task finishes.
 
-## Architecture: why the browser half sends the notification and the host half only brings the window back
+## Installation
 
-The first version used the host half + `osascript`, with poor results: **the notification was attributed to "Script Editor", and clicking it even popped up Script Editor's open-file dialog**. There is no fixing this path — notifications raised by `osascript` belong to the system script host.
-
-The correct approach is to use the renderer's `new Notification(...)`: only it can get DSH's own app name, icon, click behavior, and "Do Not Disturb" policy. And `⌘W` closing the window is only `window.hide()` — **the renderer process is still alive**, so it can still pop up notifications after the window is closed.
-
-The only gap is "clicking the notification to bring the window back": the renderer has no bridge to show a window, and `window.focus()` cannot bring back a hidden BrowserWindow. Hence:
+**Desktop (the `desktop` profile is managed exclusively by Electron; the CLI reports `error: profile "desktop" is managed exclusively by the Electron application`)**: in DSH's **Plugins panel → Add plugin**, enter:
 
 ```
-浏览器半区                                宿主半区
-api-session/status (id, running)
-   └─ wire.js 状态机
-        └─ new Notification()  ──click──►  POST /api/npie-notify/focus
-                                              └─ open dsh://open
-                                                   └─ 应用 activate → window.show() + focus()
-装上时 GET /api/npie-notify/config  ◄────────  normalizeConfig(config)
-每步打点 POST /api/npie-notify/log  ────────►  ~/.dsh/npie-notify.log
+github:BannyLon/dsh-npie-hostkit#path:/dsh-npie-notify
 ```
 
-`dsh://` is a protocol registered by the app itself (`CFBundleURLSchemes` in `Info.plist`); the `open-url` handler calls `focusPrimaryWindow()`. Measured: after `open dsh://open`, the foreground app becomes `com.deepseek.dsh`.
+**Use the CLI only for non-desktop profiles (such as `web`)**:
 
-## Two pitfalls we hit (read this before changing the code)
+```bash
+# Install just this plugin
+dsh plugin --profile web add github:BannyLon/dsh-npie-hostkit#path:/dsh-npie-notify
+# Install all six plugins in one go (non-desktop profiles only)
+bash <(curl -fsSL https://raw.githubusercontent.com/BannyLon/dsh-npie-hostkit/main/install-all.sh)
+```
 
-### 1. The desktop renderer is not on `http://127.0.0.1`, and the `Origin` header is removed
+> The `install-all.sh` script is **for non-desktop profiles only**; for the `desktop` profile use the Plugins panel above.
 
-The renderer runs on the custom protocol `dsh-app://app`; all requests are forwarded by the main process's `forwardWebRequest` to the host port, and during forwarding it **removes `origin` / `host` / `cookie` / `sec-fetch-site`** and then injects the host's own session cookie into `cookie`.
+On the desktop you must **quit with Cmd+Q and reopen** (no HMR — installing does not take effect immediately). To uninstall, remove it in the Plugins panel; for non-desktop profiles use `dsh plugin --profile web remove dsh-npie-notify`.
 
-So the standard approach of "checking whether `Origin` and `Host` are same-origin" is **always false here**: the route always returns 403, every log event from the browser half is swallowed, and it looks as if "the plugin never loaded at all".
+## How to use
 
-The trust boundary now rests on **the session cookie that only the main process can inject** (the page itself cannot get it — `forwardWebRequest` strips `set-cookie` from the response). The capability ceiling is still only "bringing the DSH window to the front".
+### When it pops up (two triggers, both are required)
 
-### 2. The browser half's `apply(ctx, config)` cannot get the config
+| When it pops up | Criterion | Message |
+|---|---|---|
+| Turn finished | `running` changes from true to false | title = session name, body = `Completed · Took 3 min 12 sec` |
+| **Pending interaction** | `pendingInteraction` changes from "none" to "present" | title = session name, body = `Waiting for your answer` / `Waiting for you to confirm the plan` / `Waiting for your approval of an operation` |
 
-When the client loader creates the entry it only passes `{ name: id }` (`ClientModuleEntries.create`), and the startup manifest only has `id/url/inject/immediately/external` — **no config field**. So the second argument of `apply` is always `undefined`, `normalizeConfig` falls back to the defaults all the way (`background` + 8000ms), and `mode: always` written in `cordis.patch.yml` **has no effect at all**.
-
-The config has to be fetched manually: the host half opens a `GET /api/npie-notify/config`, and the browser half fetches it once on installation and refreshes it again at the start of every turn. On the host side, `apply(ctx, config)` gets the config normally.
-
-> A side note: `dsh.client.immediately` does **not** mean "activate immediately"; it only makes the page prefetch this bundle (`prefetchImmediateTier()` in `web-frontend`), and has nothing to do with whether `apply` runs. Do not waste time on this when troubleshooting "the plugin did not take effect".
+The second one is not just a nice-to-have: **after DSH pops up a question card / approval card, the turn does not end** (`running` stays true). If you only subscribe to `api-session/status`, the fact that "it is waiting for you" simply does not exist in the signal — if you are not at the computer, you will never know it is waiting, and it really is waiting.
 
 ## Configuration
 
@@ -90,6 +85,53 @@ Written in the profile's `~/.dsh/profiles/<profile>/cordis.patch.yml` (overrides
 | `always` | Pop up on every turn finish / every time your interaction is needed |
 
 After changing the config you **must quit and reopen DeepSeek Harness** (the host-side `config` is fixed at `apply` time); an in-page refresh only affects the value read on the next turn.
+
+## Version and compatibility
+
+- **Supported range**: `package.json` declares `dsh.engines.dsh` as `>=0.2.0`, covering the entire 0.2.x series.
+- **Tested version**: All tests pass on DeepSeek Harness **0.2.3-alpha.4** (macOS desktop) (44 tests all green).
+- **Key adaptation in 0.2.3**: From 0.2.3 on, "pending interaction" is provided by a standalone Cordis service `uiSession.sessionStatus`. This plugin obtains it with `ctx.inject(['uiSession', 'uiSession.sessionStatus'], ...)`; when the injection is unavailable, it automatically falls back to the `api-session/status` channel. Older versions read `sessionStatus` as a property of `uiSession`, which throws an error — this plugin avoids that.
+- **Route authentication**: From 0.2.3 on, WebServer routes require authentication by default. This plugin's trust boundary uses **the session cookie that only the main process can inject** (on the desktop, under `dsh-app://app`, `Origin`/`Host` are removed by the forwarding layer, so you cannot rely on comparing same-origin), and it was measured to work correctly under 0.2.3-alpha.4.
+- **Build artifact**: `client.js` is generated inline by `build.mjs`, with `source-sha1` in its header; a Git install pulls the artifact already committed in the repository and does not run a build.
+
+## How it works
+
+The first version used the host half + `osascript`, with poor results: **the notification was attributed to "Script Editor", and clicking it even popped up Script Editor's open-file dialog**. There is no fixing this path — notifications raised by `osascript` belong to the system script host.
+
+The correct approach is to use the renderer's `new Notification(...)`: only it can get DSH's own app name, icon, click behavior, and "Do Not Disturb" policy. And `⌘W` closing the window is only `window.hide()` — **the renderer process is still alive**, so it can still pop up notifications after the window is closed.
+
+The only gap is "clicking the notification to bring the window back": the renderer has no bridge to show a window, and `window.focus()` cannot bring back a hidden BrowserWindow. Hence:
+
+```
+Browser half                                Host half
+api-session/status (id, running)
+   └─ wire.js state machine
+        └─ new Notification()  ──click──►  POST /api/npie-notify/focus
+                                              └─ open dsh://open
+                                                   └─ app activate → window.show() + focus()
+On install GET /api/npie-notify/config  ◄────────  normalizeConfig(config)
+Each step logs POST /api/npie-notify/log  ────────►  ~/.dsh/npie-notify.log
+```
+
+`dsh://` is a protocol registered by the app itself (`CFBundleURLSchemes` in `Info.plist`); the `open-url` handler calls `focusPrimaryWindow()`. Measured: after `open dsh://open`, the foreground app becomes `com.deepseek.dsh`.
+
+## Two pitfalls we hit (read this before changing the code)
+
+### 1. The desktop renderer is not on `http://127.0.0.1`, and the `Origin` header is removed
+
+The renderer runs on the custom protocol `dsh-app://app`; all requests are forwarded by the main process's `forwardWebRequest` to the host port, and during forwarding it **removes `origin` / `host` / `cookie` / `sec-fetch-site`** and then injects the host's own session cookie into `cookie`.
+
+So the standard approach of "checking whether `Origin` and `Host` are same-origin" is **always false here**: the route always returns 403, every log event from the browser half is swallowed, and it looks as if "the plugin never loaded at all".
+
+The trust boundary now rests on **the session cookie that only the main process can inject** (the page itself cannot get it — `forwardWebRequest` strips `set-cookie` from the response). The capability ceiling is still only "bringing the DSH window to the front".
+
+### 2. The browser half's `apply(ctx, config)` cannot get the config
+
+When the client loader creates the entry it only passes `{ name: id }` (`ClientModuleEntries.create`), and the startup manifest only has `id/url/inject/immediately/external` — **no config field**. So the second argument of `apply` is always `undefined`, `normalizeConfig` falls back to the defaults all the way (`background` + 8000ms), and `mode: always` written in `cordis.patch.yml` **has no effect at all**.
+
+The config has to be fetched manually: the host half opens a `GET /api/npie-notify/config`, and the browser half fetches it once on installation and refreshes it again at the start of every turn. On the host side, `apply(ctx, config)` gets the config normally.
+
+> A side note: `dsh.client.immediately` does **not** mean "activate immediately"; it only makes the page prefetch this bundle (`prefetchImmediateTier()` in `web-frontend`), and has nothing to do with whether `apply` runs. Do not waste time on this when troubleshooting "the plugin did not take effect".
 
 ## Diagnostics
 
@@ -123,11 +165,20 @@ There is only one source for the decision logic: `client.js` is assembled by `bu
 
 The adapter layer **reads the file** from `adapter.js` instead of writing it as a template string: if a single backtick appears in the template string (for example, wrapping a function name in backticks in a comment), the string closes early and the artifact becomes a syntactically valid subtraction chain — the build passes, all tests are green, and the app does not start.
 
-## Taking effect
+## Known limitations
+
+- Under the `background` mode, when DSH is visible on another monitor but not in the foreground, `visibilityState` is still `visible` and no pop-up occurs. This is inherent to the renderer's visibility criterion.
+- A manual "stop" by the user also goes through `running → false` and counts as a turn finish as well.
+- Notification permission: Electron's first pop-up goes through system authorization (the main process's `setPermissionRequestHandler` returns `true` for non-`media` permissions and does not block).
+- The settings card (changing the three values above in the DSH settings page) is not built yet; for now changing the config requires editing yaml + restarting.
+
+## Development
+
+### Taking effect
 
 After changing the logic: `node build.mjs` (otherwise the tests' freshness assertion will fail). **There is no HMR on the desktop side; after installing the plugin you must quit and reopen DeepSeek Harness.**
 
-## Tests
+### Tests
 
 ```bash
 node build.mjs && node --test test/*.mjs
@@ -137,9 +188,6 @@ node build.mjs && node --test test/*.mjs
 - `test/client-bundle.mjs` — **actually runs the `client.js` artifact**: uses vm to create `window.__ModuleLoader__` / `document` / `location` / `Notification` / `fetch` / `uiSession`, walks the full loading chain, and asserts: the notification is really constructed, the title comes from the session, `onclick` really requests the focus route, the config really comes from the host route (not the second argument of `apply`), `reason` is written to the log when a gate blocks it, a "waiting for you" pop-up fires when `pendingInteraction` appears, **a card already pending at installation time does not pop up** (baseline), the same pending occurrence pops up only once, and when the `uiSession` shape drifts it leaves evidence and keeps the fallback channel.
 - `test/host-routes.mjs` — runs the handlers of the three host routes for real with minimal stubs: the cookie gate (including an "arbitrarily made-up short string"), methods, config normalization, and external-site origin. The log path is redirected with `NPIE_NOTIFY_LOG` so the real log is not polluted.
 
-## Known limitations
+## License
 
-- Under the `background` mode, when DSH is visible on another monitor but not in the foreground, `visibilityState` is still `visible` and no pop-up occurs. This is inherent to the renderer's visibility criterion.
-- A manual "stop" by the user also goes through `running → false` and counts as a turn finish as well.
-- Notification permission: Electron's first pop-up goes through system authorization (the main process's `setPermissionRequestHandler` returns `true` for non-`media` permissions and does not block).
-- The settings card (changing the three values above in the DSH settings page) is not built yet; for now changing the config requires editing yaml + restarting.
+[MIT](../LICENSE) © Banny
