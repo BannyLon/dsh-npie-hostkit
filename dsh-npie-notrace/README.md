@@ -17,6 +17,8 @@
 
 [← 返回 dsh-npie-hostkit](../README.md)
 
+> 本插件是 dsh-npie-hostkit 的成员：关闭遥测与会话日志上传。
+
 ## 它能做什么
 
 | 外发路径 | 带出去的内容 | 现有开关的问题 |
