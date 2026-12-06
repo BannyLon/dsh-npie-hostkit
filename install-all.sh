@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
-# 一键安装 dsh-npie-hostkit 的全部 6 个插件。
+# 一键安装 dsh-npie-hostkit 的全部 6 个插件（仅适用于非 desktop profile）。
+# 注意：桌面端的 profile 由 Electron 独占管理，CLI 装不了；桌面端请在
+# Plugins 面板 → Add plugin 里逐个填 github:BannyLon/dsh-npie-hostkit#path:/dsh-npie-<插件>。
 # 用法：
-#   bash install-all.sh                       # 从 GitHub 逐个安装
-#   bash install-all.sh --local /path/to/repo # 从本地仓库 link: 安装（开发用）
+#   bash install-all.sh                          # 从 GitHub 装到 web profile
+#   bash install-all.sh --profile <其它profile>  # 指定其它非 desktop profile
+#   bash install-all.sh --local /path/to/repo    # 从本地仓库 link: 安装（开发用）
 set -euo pipefail
 
-PROFILE="desktop"
+PROFILE="web"
 PLUGINS=(fold modeguide notify notrace search searchx)
 LOCAL_DIR=""
 
