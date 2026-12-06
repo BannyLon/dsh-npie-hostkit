@@ -40,6 +40,6 @@
     "@deepseek-ai/dsh-typert-protocol": "0.2.3-alpha.3"
   },
   "scripts": {
-    "test": "node --test test/manifest.test.mjs && node test-register.mjs && node test-e2e.mjs"
+    "test": "node --test test/*.test.mjs && node test-register.mjs && node test-e2e.mjs"
   }
 }
