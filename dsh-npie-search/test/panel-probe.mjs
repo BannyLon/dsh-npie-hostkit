@@ -380,6 +380,12 @@ function buildFixture() {
       await wait(120)
       const evRows = document.querySelectorAll('.npie-search-event-row')
       check('event-list-shows', evRows.length === 2, 'rows=' + evRows.length)
+      // 「命中 N 处」要出现在展开框顶部，数字来自 searchEvents 的 total。
+      const countEl = document.querySelector('.npie-search-event-count')
+      check('event-count-shown', countEl !== null && countEl.textContent.includes('2'),
+        'count=' + (countEl === null ? 'missing' : countEl.textContent))
+      check('event-btn-label', evBtn.textContent.trim() === '定位',
+        'label=' + evBtn.textContent.trim())
       if (evRows.length > 0) {
         const before = state.openedSessions.length
         evRows[0].click()
@@ -442,7 +448,7 @@ window.__npieSearchX = {
   searchEvents: async () => ({ items: [
     { seq: 12, type: 'tool/result', time: Date.now(), surface: 'current', snippet: 'TypeError: cannot read foo.bar' },
     { seq: 13, type: 'assistant/message', time: Date.now(), surface: 'current', snippet: '修复方案' },
-  ], count: 2 }),
+  ], count: 2, total: 2 }),
   readEvent: async () => ({ target: { seq: 12, type: 'tool/result' }, before: [{ seq: 11 }], after: [] }),
 }
 
@@ -654,7 +660,7 @@ async function main() {
     'esc-clears', 'esc-closes',
     'enter-opens', 'enter-closes', 'archived-tab-shows',
     'time-select-present', 'time-filter-works',
-    'event-btn-present', 'event-list-shows', 'event-locate-called',
+    'event-btn-present', 'event-list-shows', 'event-count-shown', 'event-btn-label', 'event-locate-called',
     'traffic-lights', 'dots-visible', 'close-btn-present',
     'selected-tab-contrast', 'panel-fg-token', 'panel-bg-opaque', 'row-bg-solid', 'row-no-bg-transition', 'dark-variant-supported', 'close-btn-works', 'drag-handle', 'titlebar-fills', 'drag-scoped', 'search-row-aligned',
     'drag-moves-while-held', 'drag-stops-on-release',
