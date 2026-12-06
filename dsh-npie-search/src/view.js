@@ -609,6 +609,7 @@ export function createSearchPanel(React) {
       open,
       onClose,
       onOpenSession,
+      onLocateEvent,
       onRestoreArchived,
       getRows,
       getWorkspaces,
@@ -873,20 +874,45 @@ export function createSearchPanel(React) {
     }, [getRemote, zh])
 
     /**
-     * 点某条事件：打开它所属的会话，并记下要定位到的 seq。
+     * 读取某条事件的完整信息：上下文填进 eventSearch.selected，
+     * 并返回宿计算好的 anchorKey（精确 DOM 行的 node key）供定位使用。
+     * readEvent 失败时静默返回 null，主流程降级到轮首定位。
+     * @returns {Promise<string|null>} anchorKey。
+     */
+    const inspectEvent = useCallback((sessionId, seq) => {
+      const api = getRemote()
+      if (api === null || typeof api.readEvent !== 'function') return Promise.resolve(null)
+      return Promise.resolve().then(() => api.readEvent({ sessionId, seq, before: 2, after: 2 }))
+        .then((window) => {
+          if (window === null || window === undefined) return null
+          setEventSearch((current) => current !== null && current.sessionId === sessionId
+            ? { ...current, selected: window } : current)
+          return typeof window.anchorKey === 'string' ? window.anchorKey : null
+        })
+        .catch(() => null)
+    }, [getRemote])
+
+    /**
+     * 点某条事件：真正定位到事件所属的那一行。
      *
-     * 之前只在面板里显示一行文字，用户点了却跳不到会话——等于没「定位」。
-     * 现在先真正打开那个会话；seq 记到全局，供会话视图后续做 loadThrough 定位。
+     * 不再写无人消费的 globalThis.__npieSearchJump；改为调控制器 locateEvent：
+     * 借 binding 读 turnOutline 投影算出所属轮 → 打开会话 → loadThrough 翻页 →
+     * 等目标行挂载后 scrollIntoView。任一步失败都只做到「打开会话」为止。
      */
     const openEvent = useCallback((sessionId, seq) => {
-      // 记录定位意图（宿主会话视图若能消费就消费，不能也不影响打开会话）
-      try {
-        globalThis.__npieSearchJump = { sessionId, seq, at: Date.now() }
-      } catch (_) {}
-      // 打开会话并关掉面板
-      if (typeof onOpenSession === 'function') onOpenSession(sessionId)
+      // 先读事件拿到精确行 key，再定位；读不到也能靠 turnOutline 定位到轮首。
+      Promise.resolve(inspectEvent(sessionId, seq)).then((anchorKey) => {
+        if (typeof onLocateEvent === 'function') {
+          Promise.resolve(onLocateEvent(sessionId, seq, anchorKey)).catch((error) => {
+            console.warn('[npie-search] locateEvent failed, fallback to open:', error)
+            if (typeof onOpenSession === 'function') onOpenSession(sessionId)
+          })
+        } else if (typeof onOpenSession === 'function') {
+          onOpenSession(sessionId)
+        }
+      })
       close()
-    }, [onOpenSession, close])
+    }, [inspectEvent, onLocateEvent, onOpenSession, close])
 
     const switchTab = useCallback((delta) => {
       setTab((current) => shiftTab(current, delta, TABS))
