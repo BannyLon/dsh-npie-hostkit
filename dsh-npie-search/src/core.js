@@ -755,3 +755,28 @@ export function tabLabels(zh) {
     ? { all: '全部', sessions: '会话', workspaces: '工作区', archived: '归档' }
     : { all: 'All', sessions: 'Sessions', workspaces: 'Workspaces', archived: 'Archived' }
 }
+
+/**
+ * 从 turnOutline 投影（[{turn, seq, prompt, response}]）里，找出目标 seq 所属的轮次。
+ *
+ * 权威依据：官方 turnOutline 每条的 seq 是 `turn/start` 事件序号，条目按 seq 升序；
+ * 一轮的范围是 [本条 seq, 下一条 seq)。目标事件必然落在这个区间内，
+ * 所以「seq ≤ 目标 seq 的最后一条」就是它所属的轮次。
+ *
+ * @param {readonly {turn: number, seq: number}[]} outline - turnOutline 投影快照。
+ * @param {number} seq - 目标事件序号。
+ * @returns {{turn: number, seq: number} | null} 命中的轮次（turn + turn/start seq），无匹配返回 null。
+ */
+export function findTurnForSeq(outline, seq) {
+  if (!Array.isArray(outline) || !Number.isFinite(seq)) return null
+  let found = null
+  for (const entry of outline) {
+    if (entry === null || typeof entry !== 'object') continue
+    const start = Number(entry.seq)
+    const turn = Number(entry.turn)
+    if (!Number.isFinite(start) || !Number.isInteger(turn)) continue
+    if (start > seq) break
+    found = { turn, seq: start }
+  }
+  return found
+}
