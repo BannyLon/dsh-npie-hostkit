@@ -1,13 +1,23 @@
-# dsh-npie-modeguide
+<div align="center">
+
+<img src="../assets/hostkit-logo.svg" alt="NPIE Hostkit" width="72" />
+
+# dsh-npie-modeguide — 一句话选对 Agent 预设
 
 [![check](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml/badge.svg)](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml)
-[![license: MIT](https://img.shields.io/badge/license-MIT-6d3bf5.svg)](LICENSE)
-[![dsh](https://img.shields.io/badge/dsh-0.2.3--alpha.4%20%E5%B7%B2%E9%AA%8C%E8%AF%81-6d3bf5.svg)](https://www.npmjs.com/package/@deepseek-ai/dsh)
+[![license: MIT](https://img.shields.io/badge/license-MIT-6d3bf5.svg)](../LICENSE)
+[![dsh](https://img.shields.io/badge/dsh-0.2.3--alpha.4-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
+[![suite](https://img.shields.io/badge/part%20of-dsh--npie--hostkit-6d3bf5.svg)](../README.md)
 
-[English](README.en.md) | 中文
+[English](README.en.md) · 简体中文
 
-不知道 DeepSeek Harness 的四个 Agent 预设（标准 / PTC / 极简 / 创造）该用哪个？
-把任务写成一句话，这个插件帮你判断，并给出**两句可复核的理由**说明为什么。
+</div>
+
+---
+
+不知道 DeepSeek Harness 的四个 Agent 预设（标准 / PTC / 极简 / 创造）该用哪个？把任务写成一句话，这个插件帮你判断，并给出**两句可复核的理由**说明为什么。
+
+[← 返回 dsh-npie-hostkit](../README.md)
 
 ## 版本与适配
 
@@ -606,6 +616,12 @@ workflow 编排（标准）、纯净基线（极简）、批量处理一批文�
 这一条写在 `docs/benchmark-2026-11-16.md` 里，连同评分与差距。
 
 ## 安装（桌面端）
+
+**推荐**：在 DSH 的 **Plugins 面板 → Add plugin** 里填入
+`github:BannyLon/dsh-npie-hostkit#path:/dsh-npie-modeguide`，装完 `Cmd+Q` 退出再开即可。
+
+下面手改 `package.json` 的办法是早期没有面板安装时的做法，作为**开发/高级用法**保留；
+普通用户用上面的面板方式即可，不必手改任何文件。
 
 `desktop` profile 由 Electron 应用自己管理，`dsh plugin --profile desktop add ...`
 会被直接拒绝（"managed exclusively by the Electron application"）。必须改三个地方：
