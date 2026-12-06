@@ -1,6 +1,90 @@
-# dsh-npie-notify
+<div align="center">
 
-**DSH 跑完一个回合、或者卡在等你操作时，发一条真正的系统通知**——应用名和图标是 DeepSeek Harness，点一下把窗口叫回来。
+<img src="../assets/hostkit-logo.svg" alt="NPIE Hostkit" width="72" />
+
+# dsh-npie-notify — 系统通知：回合结束 / 等你操作时弹真通知，点一下叫回窗口
+
+[![check](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml/badge.svg)](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml)
+[![license](https://img.shields.io/badge/license-MIT-6d3bf5.svg)](../LICENSE)
+[![dsh](https://img.shields.io/badge/dsh-0.2.3--alpha.4-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
+[![suite](https://img.shields.io/badge/part%20of-dsh--npie--hostkit-6d3bf5.svg)](../README.md)
+
+</div>
+
+---
+
+把「任务做完了」和「它正在等你回答」变成一条真正的系统通知：应用名和图标是 DeepSeek Harness，点一下把窗口叫回来。桌面端 `⌘W` 关窗并不退出、后端继续跑，没有这条通知你根本不知道它什么时候结束、什么时候在等你。
+
+[← 返回 dsh-npie-hostkit](../README.md)
+
+## 它能做什么
+
+- **两个触发条件，缺一不可**：`running` 从 true 变 false 算「回合结束」；`pendingInteraction` 从「没有」变「有」算「在等你操作」。标题=会话名，正文分别是 `已完成 · 用时 3 分 12 秒` 与 `在等你回答` / `在等你确认计划` / `在等你批准操作`。
+- **发的是真正的系统通知**：走渲染层 `new Notification(...)`，因此带 DSH 自己的应用名、图标、点击行为和「请勿打扰」策略；点一下经 `POST /api/npie-notify/focus` 叫回窗口。
+- **「在等你」不靠猜**：`uiSession.sessionStatus`（`@deepseek-ai/dsh-client-ui-session` 的 `{ getSnapshot, subscribe }`，快照是 `Map<sessionId, { running, pendingInteraction, completionUnread }>`）这一个源同时给出 running 与 pendingInteraction，且内部已去重；「回合结束」另有 `api-session/status` 兜底，两条通道同时喂是安全的（状态机幂等）。
+- **该不该弹只有一份判据**：`notify-core.js` 返回 `{ok, reason}`，被哪一道闸挡下都写进日志。
+- **三档开关 + 诊断日志**：`off` / `background` / `always`，逐条 JSON 打点落在 `~/.dsh/npie-notify.log`。
+
+为什么需要它 —— DSH 桌面端（`com.deepseek.dsh`）里**没有**「任务完成」通知：
+
+- Electron 主进程 `lib/main.js` 全文只有一处 `new Notification(...)`，服务于「强制更新包已下载」，且 `silent: true`；
+- 没有 `requestUserAttention`（Dock 弹跳）、没有 `app.dock.setBadge`（徽标）；
+- 托盘是 Windows 独占（`tray-windows.ico`），macOS 上不存在；
+- 所有 `@deepseek-ai/dsh-client-*` 产物里 `new Notification` 出现 **0 次**；
+- 而且 `⌘W` 关窗**不退出**（`close` 被 `preventDefault` 后转 `hideMainWindow`），后端继续跑，你完全无从得知任务何时结束。
+
+## 安装
+
+**桌面端（desktop profile 由 Electron 独占管理，CLI 会报 `error: profile "desktop" is managed exclusively by the Electron application`）**：在 DSH 的 **Plugins 面板 → Add plugin** 里填：
+
+```
+github:BannyLon/dsh-npie-hostkit#path:/dsh-npie-notify
+```
+
+**非 desktop profile（如 web）才用 CLI**：
+
+```bash
+# 单装本插件
+dsh plugin --profile web add github:BannyLon/dsh-npie-hostkit#path:/dsh-npie-notify
+# 一键装齐六个插件（仅适用于非 desktop profile）
+bash <(curl -fsSL https://raw.githubusercontent.com/BannyLon/dsh-npie-hostkit/main/install-all.sh)
+```
+
+> 一键脚本 `install-all.sh` **仅适用于非 desktop profile**；desktop profile 请用上面的 Plugins 面板。
+
+桌面端需 **Cmd+Q 完全退出再开**（没有 HMR，装完不会立刻生效）。卸载请在 Plugins 面板里移除；非 desktop profile 可用 `dsh plugin --profile web remove dsh-npie-notify`。
+
+## 怎么用
+
+### 什么时候会弹（两个触发条件，缺一不可）
+
+| 什么时候弹 | 判据 | 文案 |
+|---|---|---|
+| 回合结束 | `running` 从 true 变 false | 标题=会话名，正文=`已完成 · 用时 3 分 12 秒` |
+| **在等你操作** | `pendingInteraction` 从「没有」变「有」 | 标题=会话名，正文=`在等你回答` / `在等你确认计划` / `在等你批准操作` |
+
+第二条不是锦上添花：**DSH 弹出问题卡片 / 审批卡片之后回合并不会结束**（`running` 一直是 true）。只订阅 `api-session/status` 的话，「它在等你」这件事在信号上完全不存在 —— 你人不在电脑前就永远不知道它在等，而它确实在等。
+
+## 配置
+
+写在 profile 的 `~/.dsh/profiles/<profile>/cordis.patch.yml`（覆盖插件自带的默认值）：
+
+```yaml
+- id: npie-notify
+  config:
+    mode: always            # off | background | always
+    minDurationMs: 0        # 短于这个时长不打扰（毫秒）；「在等你」不受它限制
+    includeSubagents: false # 子代理会话结束是否也弹
+    notifyOnInput: true     # 在等你操作时是否也弹
+```
+
+| 档位 | 行为 |
+|---|---|
+| `off` | 完全不弹 |
+| `background` | **仅当窗口不在前台**时弹。判据是 `document.visibilityState === 'hidden'` |
+| `always` | 每次回合结束 / 每次需要你操作都弹 |
+
+改完配置**必须退出并重开 DeepSeek Harness**（宿主侧 `config` 在 `apply` 时定下来）；页面内刷新只影响下一次回合读到的值。
 
 ## 版本与适配
 
@@ -10,28 +94,7 @@
 - **路由认证**：0.2.3 起 WebServer 路由默认要求认证。本插件的信任栅栏使用**只有主进程能注入的会话 cookie**（桌面端 `dsh-app://app` 下 `Origin`/`Host` 会被转发层删掉，不能靠比对同源），在 0.2.3-alpha.4 下实测正常。
 - **构建产物**：`client.js` 由 `build.mjs` 内联生成，头部带 `source-sha1`；Git 安装拉的是仓库内已提交的产物，不跑构建。
 
-## 两个触发条件（缺一不可）
-
-| 什么时候弹 | 判据 | 文案 |
-|---|---|---|
-| 回合结束 | `running` 从 true 变 false | 标题=会话名，正文=`已完成 · 用时 3 分 12 秒` |
-| **在等你操作** | `pendingInteraction` 从「没有」变「有」 | 标题=会话名，正文=`在等你回答` / `在等你确认计划` / `在等你批准操作` |
-
-第二条不是锦上添花：**DSH 弹出问题卡片 / 审批卡片之后回合并不会结束**（`running` 一直是 true）。只订阅 `api-session/status` 的话，「它在等你」这件事在信号上完全不存在 —— 你人不在电脑前就永远不知道它在等，而它确实在等。
-
-「在等你」走 `uiSession.sessionStatus`（`@deepseek-ai/dsh-client-ui-session` 的 `{ getSnapshot, subscribe }`，快照是 `Map<sessionId, { running, pendingInteraction, completionUnread }>`）—— 这一个源同时给出 running 与 pendingInteraction，且内部已去重。「回合结束」另有 `api-session/status` 兜底，两条通道同时喂是安全的（状态机幂等）。
-
-## 为什么需要它
-
-DSH 桌面端（`com.deepseek.dsh`）里**没有**「任务完成」通知：
-
-- Electron 主进程 `lib/main.js` 全文只有一处 `new Notification(...)`，服务于「强制更新包已下载」，且 `silent: true`；
-- 没有 `requestUserAttention`（Dock 弹跳）、没有 `app.dock.setBadge`（徽标）；
-- 托盘是 Windows 独占（`tray-windows.ico`），macOS 上不存在；
-- 所有 `@deepseek-ai/dsh-client-*` 产物里 `new Notification` 出现 **0 次**；
-- 而且 `⌘W` 关窗**不退出**（`close` 被 `preventDefault` 后转 `hideMainWindow`），后端继续跑，你完全无从得知任务何时结束。
-
-## 架构：为什么是「浏览器半区发通知 + 宿主半区只负责叫回窗口」
+## 工作方式
 
 第一版走的是宿主半区 + `osascript`，结果很糟：**通知挂在「脚本编辑器」名下，点一下还会弹出脚本编辑器的打开文件对话框**。这条路没有救——`osascript` 发起的通知归属就是系统脚本宿主。
 
@@ -70,27 +133,6 @@ api-session/status (id, running)
 
 > 顺带记一条：`dsh.client.immediately` **不是**「立刻激活」的意思，它只让页面预取（prefetch）这个 bundle（`web-frontend` 里 `prefetchImmediateTier()`），和 `apply` 跑不跑没有关系。排查「插件没生效」时别在这上面耗时间。
 
-## 配置
-
-写在 profile 的 `~/.dsh/profiles/<profile>/cordis.patch.yml`（覆盖插件自带的默认值）：
-
-```yaml
-- id: npie-notify
-  config:
-    mode: always            # off | background | always
-    minDurationMs: 0        # 短于这个时长不打扰（毫秒）；「在等你」不受它限制
-    includeSubagents: false # 子代理会话结束是否也弹
-    notifyOnInput: true     # 在等你操作时是否也弹
-```
-
-| 档位 | 行为 |
-|---|---|
-| `off` | 完全不弹 |
-| `background` | **仅当窗口不在前台**时弹。判据是 `document.visibilityState === 'hidden'` |
-| `always` | 每次回合结束 / 每次需要你操作都弹 |
-
-改完配置**必须退出并重开 DeepSeek Harness**（宿主侧 `config` 在 `apply` 时定下来）；页面内刷新只影响下一次回合读到的值。
-
 ## 诊断
 
 `~/.dsh/npie-notify.log`，每行一条 JSON 打点：
@@ -123,11 +165,20 @@ api-session/status (id, running)
 
 适配层从 `adapter.js` **读文件**而不是写成模板字符串：模板串里只要出现一个反引号（比如注释里给函数名加反引号），字符串就提前闭合，产物变成一段语法合法的减法链——构建能过、用例全绿、App 起不来。
 
-## 生效
+## 已知边界
+
+- `background` 档下，另一台显示器上 DSH 可见但不在前台时，`visibilityState` 仍是 `visible`，这时不会弹。这是渲染层可见性判据的固有口径。
+- 用户手动「停止」也走 `running → false`，同样算一次回合结束。
+- 通知权限：Electron 首次弹会走系统授权（主进程的 `setPermissionRequestHandler` 对非 `media` 权限返回 `true`，不会拦）。
+- 设置卡（在 DSH 设置页里改上面那三个值）还没做，现在改配置要动 yaml + 重启。
+
+## 开发
+
+### 生效
 
 改完逻辑：`node build.mjs`（否则测试的新鲜度断言会红）。**桌面端没有 hmr，插件装好后必须退出并重开 DeepSeek Harness。**
 
-## 测试
+### 测试
 
 ```bash
 node build.mjs && node --test test/*.mjs
@@ -137,9 +188,6 @@ node build.mjs && node --test test/*.mjs
 - `test/client-bundle.mjs` —— **真跑 `client.js` 产物**：用 vm 造 `window.__ModuleLoader__` / `document` / `location` / `Notification` / `fetch` / `uiSession`，走完整加载链路，断言：通知真的被构造、标题来自会话、`onclick` 真的会去请求 focus 路由、配置真的来自宿主路由（而不是 `apply` 的第二参）、被闸门挡下时 `reason` 写进了日志、`pendingInteraction` 出现时弹「在等你」、**装上时已挂着的卡片不弹**（基线）、同一次挂起只弹一次、`uiSession` 形状漂移时留证据并保住兜底通道。
 - `test/host-routes.mjs` —— 用最小桩真跑宿主三条路由的 handler：cookie 栅栏（含「随手编的短串」）、方法、配置归一、外站 origin。日志路径用 `NPIE_NOTIFY_LOG` 改道，不污染真实日志。
 
-## 已知限制
+## 许可
 
-- `background` 档下，另一台显示器上 DSH 可见但不在前台时，`visibilityState` 仍是 `visible`，这时不会弹。这是渲染层可见性判据的固有口径。
-- 用户手动「停止」也走 `running → false`，同样算一次回合结束。
-- 通知权限：Electron 首次弹会走系统授权（主进程的 `setPermissionRequestHandler` 对非 `media` 权限返回 `true`，不会拦）。
-- 设置卡（在 DSH 设置页里改上面那三个值）还没做，现在改配置要动 yaml + 重启。
+[MIT](../LICENSE) © Banny
