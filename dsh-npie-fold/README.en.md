@@ -1,8 +1,60 @@
-# dsh-npie-fold
+<div align="center">
 
-**Stop oversized user messages from filling the conversation stream, and collapse a long paste into one chip that shows only its opening words and previews in full on hover: bubbles are height-capped and faded, while a paste past the threshold becomes one quote chip whose full body still goes out with the message — the session record is untouched.**
+<img src="../assets/hostkit-logo.svg" alt="NPIE Hostkit" width="72" />
 
-The dsh desktop app has two adjacent gaps: user message bubbles have **no height limit at all** (assistant process is folded, tool results are folded, but the several-thousand-word prompt you just sent is laid out in full), and the composer **swallows any paste at any length**. This plugin closes exactly those two, and nothing else.
+# dsh-npie-fold — Conversation stream folding: cap oversized user messages with a bottom fade, collapse long pastes into a quote chip
+
+[![check](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml/badge.svg)](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml)
+[![license](https://img.shields.io/badge/license-MIT-6d3bf5.svg)](../LICENSE)
+[![dsh](https://img.shields.io/badge/dsh-0.2.3--alpha.4-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
+[![suite](https://img.shields.io/badge/part%20of-dsh--npie--hostkit-6d3bf5.svg)](../README.md)
+
+</div>
+
+---
+
+Stop oversized user messages from filling the conversation stream, and collapse a long paste into one chip that shows only its opening words and previews in full on hover: bubbles are height-capped and faded, while a paste past the threshold becomes one quote chip whose full body still goes out with the message — the session record is untouched. The dsh desktop app has two adjacent gaps: user message bubbles have **no height limit at all** (assistant process is folded, tool results are folded, but the several-thousand-word prompt you just sent is laid out in full), and the composer **swallows any paste at any length**. This plugin closes exactly those two, and nothing else.
+
+[← Back to dsh-npie-hostkit](../README.md)
+
+## What it does
+
+- **Measured, not guessed**: character count is only a gate (800 by default); rendered height decides. A 900-character code line in a wide column may be three lines — it should not fold.
+- **Height cap, bottom fade, one-click expand**: the cap follows the viewport (32%, clamped to 180–280px, about 10 lines); the button states the size (`Show all · 3.2k chars`), and its language follows the host locale service rather than the boot-time `<html lang>`; `aria-expanded` stays in sync; the open state survives a re-render via text fingerprint.
+- **Long pastes collapse into one small chip showing only the opening words**: past 1200 characters or 16 lines, the body goes to the host's own quote node (`input.insertQuote(text, summary)`) — the composer gains a single **rounded gray chip with a solid square icon**, reading the first fourteen characters and an ellipsis, with **no `#1` prefix** and no link-blue styling; the **body still ships with the message**, with no file to open and nothing written to disk.
+- **Hover to preview in a small card, scroll to the end**: the host's tooltip only holds a few lines, so this adds a full-text card **anchored right above the chip, 380px wide and at most 320px tall** (characters, lines, scrollable, selectable). It opens after 140 ms of dwell, survives moving the pointer into the card so you can keep scrolling, and closes 240 ms after leaving; a click pins it for `Expand to edit`. While it is open the host's own tooltip is suppressed so the two never stack — and the conversation below is no longer buried under a full-width panel.
+- **Never swallows content**: if the session cannot be resolved, the controller is unavailable, the host refuses the insertion, or persistence fails, the original paste is replayed natively. A refused attachment is released first, so no invisible upload lingers. Hosts without `insertQuote` fall back to a `.md` attachment chip, then to a persisted `@path` reference.
+
+## Install
+
+**Desktop (recommended)**: the desktop profile is managed exclusively by Electron, so driving it with the CLI fails with `error: profile "desktop" is managed exclusively by the Electron application`. In DSH, open **Plugins → Add plugin** and enter:
+
+```
+github:BannyLon/dsh-npie-hostkit#path:/dsh-npie-fold
+```
+
+**CLI (non-desktop profiles such as web only)**:
+
+```bash
+dsh plugin --profile web add github:BannyLon/dsh-npie-hostkit#path:/dsh-npie-fold
+```
+
+To install all six plugins in one go (the script is **for non-desktop profiles**; it defaults to desktop, which does not work — do not use it on desktop):
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/BannyLon/dsh-npie-hostkit/main/install-all.sh)
+```
+
+On desktop, **quit DeepSeek Harness completely with Cmd+Q and reopen it** after installing — a browser refresh is not enough.
+
+To uninstall: `dsh plugin --profile web remove dsh-npie-fold` on non-desktop profiles; on desktop, remove it from the Plugins panel.
+
+## How to use
+
+- Oversized user bubbles are height-capped with a bottom fade; click the button to expand, click again to fold, and the open state is restored by text fingerprint after a re-render.
+- A single paste past 1200 characters or 16 lines leaves only one gray rounded chip in the composer (showing the first fourteen characters…), while the **full body still ships with the message** — no file to open.
+- Hover the chip for 140 ms for a full-text card (scrollable, selectable); moving into the card lets you keep scrolling, and leaving closes it after 240 ms; a click pins it so you can use `Expand to edit` to turn the body back into plain text (disabled when the draft holds other content).
+- Hosts without `insertQuote` automatically fall back to a `.md` attachment chip, then to a persisted `@path` reference; any failure replays the original paste into the composer.
 
 ## Version and compatibility
 
@@ -11,15 +63,7 @@ The dsh desktop app has two adjacent gaps: user message bubbles have **no height
 - **React 19**: the host client switched to React 19 from 0.2.3-alpha.2. This plugin does not take over the React subtree — it only appends a button to the bubble's parent node and reads `sessionId` from the fiber chain, calling no React API; it degrades gracefully when the global `React` is missing, so no changes are needed across React 18/19.
 - **Build artifact**: `client.js` is generated by `build.mjs` and carries a `source-sha1` in its header. Installing from Git does not run a build, so the committed `client.js` in the repo is the final artifact; after changing the source, run `node build.mjs --check` to self-verify consistency.
 
-## Highlights
-
-- **Measured, not guessed**: character count is only a gate (800 by default); rendered height decides. A 900-character code line in a wide column may be three lines — it should not fold.
-- **Height cap, bottom fade, one-click expand**: the cap follows the viewport (32%, clamped to 180–280px, about 10 lines); the button states the size (`Show all · 3.2k chars`), and its language follows the host locale service rather than the boot-time `<html lang>`; `aria-expanded` stays in sync; the open state survives a re-render via text fingerprint.
-- **Long pastes collapse into one small chip showing only the opening words**: past 1200 characters or 16 lines, the body goes to the host's own quote node (`input.insertQuote(text, summary)`) — the composer gains a single **rounded gray chip with a solid square icon**, reading the first fourteen characters and an ellipsis, with **no `#1` prefix** and no link-blue styling; the **body still ships with the message**, with no file to open and nothing written to disk.
-- **Hover to preview in a small card, scroll to the end**: the host's tooltip only holds a few lines, so this adds a full-text card **anchored right above the chip, 380px wide and at most 320px tall** (characters, lines, scrollable, selectable). It opens after 140 ms of dwell, survives moving the pointer into the card so you can keep scrolling, and closes 240 ms after leaving; a click pins it for `Expand to edit`. While it is open the host's own tooltip is suppressed so the two never stack — and the conversation below is no longer buried under a full-width panel.
-- **Never swallows content**: if the session cannot be resolved, the controller is unavailable, the host refuses the insertion, or persistence fails, the original paste is replayed natively. A refused attachment is released first, so no invisible upload lingers. Hosts without `insertQuote` fall back to a `.md` attachment chip, then to a persisted `@path` reference.
-
-## How It Works
+## How it works
 
 | Seam | Provided by host | Handled here |
 |---|---|---|
@@ -35,24 +79,11 @@ The dsh desktop app has two adjacent gaps: user message bubbles have **no height
 
 **State machine**: `folded` —click→ `open` —click→ `folded`; the paste path is `candidate → intercepted → quoted / attached / referenced` or `candidate → replayed`, with no third state; the preview is `closed —hover 140 ms→ open (closes 240 ms after leaving)` and `closed —click→ pinned`, read-only when the draft holds other content.
 
-## Install
-
-```bash
-# 1. Link it where other plugins live
-ln -s /path/to/dsh-npie-fold ~/.dsh/profiles/desktop/node_modules/dsh-npie-fold
-
-# 2. In the profile's package.json: add a link dependency and a bundle entry
-#    "dsh-npie-fold": "link:/path/to/dsh-npie-fold"
-#    "dsh-npie-fold",
-
-# 3. Quit completely (⌘Q) and restart DeepSeek Harness
-```
-
-The primary path (quote chip) writes nothing to disk: the body lives in the draft and leaves with the message. Only on hosts without `insertQuote` does a fallback file appear in `~/.dsh/dsh-npie-fold/pastes/` (honours `DSH_HOME`); each write prunes files older than 14 days. Attachment-path files are stored by the host's own upload service, which the plugin never touches.
+**Persistence**: the primary path (quote chip) writes nothing to disk: the body lives in the draft and leaves with the message. Only on hosts without `insertQuote` does a fallback file appear in `~/.dsh/dsh-npie-fold/pastes/` (honours `DSH_HOME`); each write prunes files older than 14 days. Attachment-path files are stored by the host's own upload service, which the plugin never touches.
 
 ## Rollback
 
-Remove the `dsh-npie-fold` line from `dsh.profile.bundles`, the link dependency, and the `node_modules/dsh-npie-fold` symlink, then restart. The plugin removes its attributes, buttons, preview layer, and markers on dispose, so no cache clearing is needed. Already-sent messages and attachments remain under the host's storage.
+Use the standard uninstall command in the Install section. If you originally installed manually with `link:`, also remove the `dsh-npie-fold` line from `dsh.profile.bundles`, the link dependency from `dependencies`, and the `node_modules/dsh-npie-fold` symlink, then restart. The plugin removes its attributes, buttons, preview layer, and markers on dispose, so no cache clearing is needed. Already-sent messages and attachments remain under the host's storage.
 
 ## Known limits
 
@@ -77,3 +108,7 @@ node test/bubble-probe.mjs  # real Chrome: fold / expand / rebuild
 node test/paste-probe.mjs   # real Chrome: quote chip / hover preview and scrolling / expand-to-edit / attachment and fallbacks / three replays
 node test/paste-probe.mjs --self-check  # remove the intercept guard; assertions must go red
 ```
+
+## License
+
+[MIT](../LICENSE) © Banny
