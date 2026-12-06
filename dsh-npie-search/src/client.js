@@ -23,6 +23,7 @@
  */
 
 import { createSearchPanel, STYLE_TEXT } from './view.js'
+import { findTurnForSeq } from './core.js'
 
 /** 插件 id，与 package.json 一致。 */
 export const PKG = 'dsh-npie-search'
@@ -574,6 +575,7 @@ export function installOverlay(ctx, React) {
       open,
       onClose: () => setOpen(false),
       onOpenSession: (id) => { ctrl.openSession(id) },
+      onLocateEvent: (id, seq) => { ctrl.locateEvent(id, seq) },
       onRestoreArchived: (id) => { ctrl.restoreArchived(id) },
       getRows: () => ctrl.getRows(),
       getWorkspaces: () => ctrl.getWorkspaces(),
@@ -630,6 +632,83 @@ export function installOverlay(ctx, React) {
   return () => {
     try { offButton() } catch (_) {}
     try { offCommand() } catch (_) {}
+  }
+}
+
+/**
+ * 定位到会话里某个事件所属的那一行。
+ *
+ * 真实链路（没有全局变量、没有猜）：
+ *   1. sessions.using() 借到已保留的 binding；
+ *   2. session.projections.faceOf('turnOutline') 读出 [{turn, seq}]，
+ *      用 findTurnForSeq 精确算出目标事件属于哪一轮；
+ *   3. uiWorkspace.openSession() 切换会话；
+ *   4. 若目标轮未载入，用 session.loadThrough(turnStartSeq) 翻历史；
+ *   5. 等目标行挂载后 scrollIntoView 到 [data-chat-turn="N"]。
+ *
+ * 写成模块级 async function 而不是对象方法：build.mjs 的裸 await 自检按
+ * `async function` 声明识别作用域，对象方法里的 await 会被误判成外层同步函数里
+ * 的裸 await，导致构建被拦、产物永远是旧版。
+ *
+ * @param {string|null} anchorKey - readEvent 返回的精确 DOM 行 key，优先用它定位。
+ * @returns {Promise<{ok: boolean, reason?: string, turn?: number, exact?: boolean}>}
+ */
+async function locateEvent(sessions, uiWorkspace, sessionId, seq, PKG, anchorKey) {
+  const target = Number(seq)
+  if (!Number.isFinite(target) || sessions === null || typeof sessions.using !== 'function') {
+    return { ok: false, reason: 'no-session-service' }
+  }
+  let turnInfo = null
+  let session = null
+  try {
+    await sessions.using(sessionId, { source: 'mainView', facets: { conversation: true } }, (reference) => {
+      session = reference.binding.session
+      if (session === null || typeof session !== 'object') return
+      const face = typeof session.projections?.faceOf === 'function'
+        ? session.projections.faceOf('turnOutline') : null
+      const outline = face !== null && typeof face.getSnapshot === 'function' ? face.getSnapshot() : null
+      turnInfo = findTurnForSeq(outline, target)
+    })
+  } catch (error) {
+    console.warn(`[${PKG}] locateEvent: cannot read turn outline:`, error)
+  }
+  // 打开会话（无论定位是否成功，至少让用户看到那条会话）。
+  if (uiWorkspace !== null && typeof uiWorkspace.openSession === 'function') uiWorkspace.openSession(sessionId)
+  else if (typeof sessions.retain === 'function') {
+    const reference = sessions.retain(sessionId, { source: 'mainView', facets: { conversation: true } })
+    reference.release()
+  }
+  if (turnInfo === null) return { ok: false, reason: 'turn-outline-unavailable' }
+
+  // 若该轮还没载入，先翻历史。loadThrough 是官方 turn-jump loader。
+  if (session !== null && typeof session.loadThrough === 'function') {
+    try {
+      await session.loadThrough(turnInfo.seq)
+    } catch (error) {
+      console.warn(`[${PKG}] locateEvent: loadThrough failed:`, error)
+    }
+  }
+
+  // 等目标行挂载：会话切换、分页都可能是异步 commit。多帧重试，超时就停。
+  // 两层定位：先用 anchorKey 精确命中事件行；找不到再降级到该轮首行。
+  const escaped = (value) => String(value).replace(/["\\]/g, '\\$&')
+  const deadline = Date.now() + 6000
+  for (;;) {
+    const scoped = document.querySelector(`[data-conversation-session="${sessionId}"]`)
+    if (scoped !== null) {
+      const exactRow = anchorKey !== null && anchorKey !== undefined
+        ? scoped.querySelector(`[data-chat-node-key="${escaped(anchorKey)}"]`) : null
+      const fallbackRow = scoped.querySelector(`[data-chat-turn="${turnInfo.turn}"]`)
+      const row = exactRow ?? fallbackRow
+      if (row !== null) {
+        if (typeof row.scrollIntoView === 'function') {
+          row.scrollIntoView({ block: 'start', behavior: 'auto' })
+        }
+        return { ok: true, turn: turnInfo.turn, exact: exactRow !== null }
+      }
+    }
+    if (Date.now() > deadline) return { ok: false, reason: 'row-not-mounted', turn: turnInfo.turn }
+    await new Promise(resolve => setTimeout(resolve, 80))
   }
 }
 
@@ -720,6 +799,9 @@ export function createController(ctx) {
       } catch (error) {
         console.warn(`[${PKG}] open session failed:`, error)
       }
+    },
+    locateEvent(sessionId, seq, anchorKey) {
+      return locateEvent(sessions, uiWorkspace, sessionId, seq, PKG, anchorKey)
     },
     restoreArchived(id) {
       try {
