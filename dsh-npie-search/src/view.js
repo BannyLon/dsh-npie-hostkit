@@ -408,21 +408,25 @@ html[data-npie-variant="dark"] .npie-search-panel {
 }
 .npie-search-event-btn {
   margin-inline-start: 6px;
-  padding: 0 5px;
-  border: 1px solid var(--dsw-alias-border-l1);
+  padding: 1px 7px;
+  border: 1px solid var(--dsw-alias-border-l2, var(--dsw-alias-border-l1));
   border-radius: 4px;
-  background: transparent;
-  color: var(--npie-panel-fg-2);
+  background: var(--dsw-alias-interactive-bg-hover, transparent);
+  color: var(--npie-panel-fg);
   font-family: inherit;
-  font-size: var(--npie-fs-meta);
-  line-height: 15px;
+  font-size: var(--npie-fs-body);
+  line-height: 16px;
   cursor: pointer;
-  opacity: 0;
+  opacity: .85;
   transition: opacity .12s;
 }
 .npie-search-row:hover .npie-search-event-btn,
 .npie-search-row[data-active='true'] .npie-search-event-btn,
 .npie-search-event-btn:focus-visible { opacity: 1; }
+/* 触屏没有 hover，按钮不能靠 hover 才显形 —— 否则入口对触屏用户等于不存在。 */
+@media (hover: none) {
+  .npie-search-event-btn { opacity: 1; }
+}
 .npie-search-event-box {
   margin: 2px 8px 8px;
   padding: 8px;
@@ -430,6 +434,11 @@ html[data-npie-variant="dark"] .npie-search-panel {
   border-radius: 8px;
   background: var(--dsw-alias-bg-layer-2, transparent);
   font-size: var(--npie-fs-body);
+}
+.npie-search-event-count {
+  color: var(--npie-panel-fg);
+  font-weight: 600;
+  margin-bottom: 6px;
 }
 .npie-search-event-hint { color: var(--npie-panel-fg-2); margin-bottom: 6px; }
 .npie-search-event-row {
@@ -853,21 +862,23 @@ export function createSearchPanel(React) {
     const runEventSearch = useCallback((sessionId, q) => {
       const api = getRemote()
       if (api === null) {
-        setEventSearch({ sessionId, query: q, events: [], loading: false, error: zh ? '事件检索服务未就绪' : 'Event search unavailable' })
+        setEventSearch({ sessionId, query: q, events: [], total: 0, loading: false, error: zh ? '事件检索服务未就绪' : 'Event search unavailable' })
         return
       }
-      setEventSearch({ sessionId, query: q, events: [], loading: true, error: null })
+      setEventSearch({ sessionId, query: q, events: [], total: 0, loading: true, error: null })
       Promise.resolve().then(() => api.searchEvents({ sessionId, query: q, limit: 60 }))
         .then((result) => {
           setEventSearch({
             sessionId, query: q,
             events: Array.isArray(result?.items) ? result.items : [],
+            total: Number.isFinite(result?.total) ? result.total
+              : (Array.isArray(result?.items) ? result.items.length : 0),
             loading: false, error: null,
           })
         })
         .catch((error) => {
           setEventSearch({
-            sessionId, query: q, events: [], loading: false,
+            sessionId, query: q, events: [], total: 0, loading: false,
             error: String(error && error.message || error),
           })
         })
@@ -1052,7 +1063,7 @@ export function createSearchPanel(React) {
               className: 'npie-search-event-btn',
               role: 'button',
               tabIndex: 0,
-              'aria-label': zh ? '在此会话内搜索事件' : 'Search events in this session',
+              'aria-label': zh ? '定位到此会话内的命中' : 'Locate matches in this session',
               onClick: (e) => {
                 e.stopPropagation()
                 if (expanded) { setEventSearch(null); return }
@@ -1064,11 +1075,16 @@ export function createSearchPanel(React) {
                   runEventSearch(item.id, query.trim() || item.title)
                 }
               },
-            }, zh ? '⌕ 事件' : '⌕ events')
+            }, zh ? '定位' : 'Locate')
             : null,
           ),
           expanded
             ? h('div', { className: 'npie-search-event-box', key: 'events' },
+              h('div', { className: 'npie-search-event-count', key: 'count' },
+                eventSearch.loading
+                  ? (zh ? '正在定位…' : 'Locating…')
+                  : (zh ? `命中 ${eventSearch.total ?? 0} 处` : `${eventSearch.total ?? 0} matches`),
+              ),
               eventSearch.loading
                 ? h('div', { className: 'npie-search-event-hint' }, zh ? '搜索事件中…' : 'Searching events…')
                 : eventSearch.error
