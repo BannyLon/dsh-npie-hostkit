@@ -21,7 +21,7 @@
 web 等**非 desktop** profile 一条命令：
 
 ```sh
-dsh plugin --profile web add github:BannyLon/dsh-npie-hostkit#path:/modeguide
+dsh plugin --profile web add github:BannyLon/dsh-npie-hostkit#path:/dsh-npie-modeguide
 ```
 
 这条命令做两件事，第二件 dsh 不会打印出来：pnpm 把包装进 profile 的 `dependencies`，
