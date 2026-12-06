@@ -1,6 +1,6 @@
 /**
  * dsh-npie-search — 浏览器半区（由 build.mjs 生成，不要手改）。
- * source-sha1: 462e302c14ff2b4be03a39d3751ea4f87b79de95
+ * source-sha1: 35a04c72cf25d98382fab79d0260aa2d6fd0e1e3
  *
  * 改行为请改 src/*.js，然后 node build.mjs。
  */
@@ -770,6 +770,31 @@ function tabLabels(zh) {
 }
 
 /**
+ * 从 turnOutline 投影（[{turn, seq, prompt, response}]）里，找出目标 seq 所属的轮次。
+ *
+ * 权威依据：官方 turnOutline 每条的 seq 是 `turn/start` 事件序号，条目按 seq 升序；
+ * 一轮的范围是 [本条 seq, 下一条 seq)。目标事件必然落在这个区间内，
+ * 所以「seq ≤ 目标 seq 的最后一条」就是它所属的轮次。
+ *
+ * @param {readonly {turn: number, seq: number}[]} outline - turnOutline 投影快照。
+ * @param {number} seq - 目标事件序号。
+ * @returns {{turn: number, seq: number} | null} 命中的轮次（turn + turn/start seq），无匹配返回 null。
+ */
+function findTurnForSeq(outline, seq) {
+  if (!Array.isArray(outline) || !Number.isFinite(seq)) return null
+  let found = null
+  for (const entry of outline) {
+    if (entry === null || typeof entry !== 'object') continue
+    const start = Number(entry.seq)
+    const turn = Number(entry.turn)
+    if (!Number.isFinite(start) || !Number.isInteger(turn)) continue
+    if (start > seq) break
+    found = { turn, seq: start }
+  }
+  return found
+}
+
+/**
  * dsh-npie-search —— 视图层。
  *
  * 只负责「把 core.js 算好的结果画出来」，不做搜索、不做判断。
@@ -1364,6 +1389,7 @@ function createSearchPanel(React) {
       open,
       onClose,
       onOpenSession,
+      onLocateEvent,
       onRestoreArchived,
       getRows,
       getWorkspaces,
@@ -1628,20 +1654,45 @@ function createSearchPanel(React) {
     }, [getRemote, zh])
 
     /**
-     * 点某条事件：打开它所属的会话，并记下要定位到的 seq。
+     * 读取某条事件的完整信息：上下文填进 eventSearch.selected，
+     * 并返回宿计算好的 anchorKey（精确 DOM 行的 node key）供定位使用。
+     * readEvent 失败时静默返回 null，主流程降级到轮首定位。
+     * @returns {Promise<string|null>} anchorKey。
+     */
+    const inspectEvent = useCallback((sessionId, seq) => {
+      const api = getRemote()
+      if (api === null || typeof api.readEvent !== 'function') return Promise.resolve(null)
+      return Promise.resolve().then(() => api.readEvent({ sessionId, seq, before: 2, after: 2 }))
+        .then((window) => {
+          if (window === null || window === undefined) return null
+          setEventSearch((current) => current !== null && current.sessionId === sessionId
+            ? { ...current, selected: window } : current)
+          return typeof window.anchorKey === 'string' ? window.anchorKey : null
+        })
+        .catch(() => null)
+    }, [getRemote])
+
+    /**
+     * 点某条事件：真正定位到事件所属的那一行。
      *
-     * 之前只在面板里显示一行文字，用户点了却跳不到会话——等于没「定位」。
-     * 现在先真正打开那个会话；seq 记到全局，供会话视图后续做 loadThrough 定位。
+     * 不再写无人消费的 globalThis.__npieSearchJump；改为调控制器 locateEvent：
+     * 借 binding 读 turnOutline 投影算出所属轮 → 打开会话 → loadThrough 翻页 →
+     * 等目标行挂载后 scrollIntoView。任一步失败都只做到「打开会话」为止。
      */
     const openEvent = useCallback((sessionId, seq) => {
-      // 记录定位意图（宿主会话视图若能消费就消费，不能也不影响打开会话）
-      try {
-        globalThis.__npieSearchJump = { sessionId, seq, at: Date.now() }
-      } catch (_) {}
-      // 打开会话并关掉面板
-      if (typeof onOpenSession === 'function') onOpenSession(sessionId)
+      // 先读事件拿到精确行 key，再定位；读不到也能靠 turnOutline 定位到轮首。
+      Promise.resolve(inspectEvent(sessionId, seq)).then((anchorKey) => {
+        if (typeof onLocateEvent === 'function') {
+          Promise.resolve(onLocateEvent(sessionId, seq, anchorKey)).catch((error) => {
+            console.warn('[npie-search] locateEvent failed, fallback to open:', error)
+            if (typeof onOpenSession === 'function') onOpenSession(sessionId)
+          })
+        } else if (typeof onOpenSession === 'function') {
+          onOpenSession(sessionId)
+        }
+      })
       close()
-    }, [onOpenSession, close])
+    }, [inspectEvent, onLocateEvent, onOpenSession, close])
 
     const switchTab = useCallback((delta) => {
       setTab((current) => shiftTab(current, delta, TABS))
@@ -2099,6 +2150,7 @@ function createSearchPanel(React) {
  * 失败一律静默降级：拿不到服务、找不到宿主、注册被拒 —— 都只是「这个插件不生效」，
  * 绝不白屏、绝不把宿主搞挂。
  */
+
 
 
 /** 插件 id，与 package.json 一致。 */
@@ -2651,6 +2703,7 @@ function installOverlay(ctx, React) {
       open,
       onClose: () => setOpen(false),
       onOpenSession: (id) => { ctrl.openSession(id) },
+      onLocateEvent: (id, seq) => { ctrl.locateEvent(id, seq) },
       onRestoreArchived: (id) => { ctrl.restoreArchived(id) },
       getRows: () => ctrl.getRows(),
       getWorkspaces: () => ctrl.getWorkspaces(),
@@ -2707,6 +2760,83 @@ function installOverlay(ctx, React) {
   return () => {
     try { offButton() } catch (_) {}
     try { offCommand() } catch (_) {}
+  }
+}
+
+/**
+ * 定位到会话里某个事件所属的那一行。
+ *
+ * 真实链路（没有全局变量、没有猜）：
+ *   1. sessions.using() 借到已保留的 binding；
+ *   2. session.projections.faceOf('turnOutline') 读出 [{turn, seq}]，
+ *      用 findTurnForSeq 精确算出目标事件属于哪一轮；
+ *   3. uiWorkspace.openSession() 切换会话；
+ *   4. 若目标轮未载入，用 session.loadThrough(turnStartSeq) 翻历史；
+ *   5. 等目标行挂载后 scrollIntoView 到 [data-chat-turn="N"]。
+ *
+ * 写成模块级 async function 而不是对象方法：build.mjs 的裸 await 自检按
+ * `async function` 声明识别作用域，对象方法里的 await 会被误判成外层同步函数里
+ * 的裸 await，导致构建被拦、产物永远是旧版。
+ *
+ * @param {string|null} anchorKey - readEvent 返回的精确 DOM 行 key，优先用它定位。
+ * @returns {Promise<{ok: boolean, reason?: string, turn?: number, exact?: boolean}>}
+ */
+async function locateEvent(sessions, uiWorkspace, sessionId, seq, PKG, anchorKey) {
+  const target = Number(seq)
+  if (!Number.isFinite(target) || sessions === null || typeof sessions.using !== 'function') {
+    return { ok: false, reason: 'no-session-service' }
+  }
+  let turnInfo = null
+  let session = null
+  try {
+    await sessions.using(sessionId, { source: 'mainView', facets: { conversation: true } }, (reference) => {
+      session = reference.binding.session
+      if (session === null || typeof session !== 'object') return
+      const face = typeof session.projections?.faceOf === 'function'
+        ? session.projections.faceOf('turnOutline') : null
+      const outline = face !== null && typeof face.getSnapshot === 'function' ? face.getSnapshot() : null
+      turnInfo = findTurnForSeq(outline, target)
+    })
+  } catch (error) {
+    console.warn(`[${PKG}] locateEvent: cannot read turn outline:`, error)
+  }
+  // 打开会话（无论定位是否成功，至少让用户看到那条会话）。
+  if (uiWorkspace !== null && typeof uiWorkspace.openSession === 'function') uiWorkspace.openSession(sessionId)
+  else if (typeof sessions.retain === 'function') {
+    const reference = sessions.retain(sessionId, { source: 'mainView', facets: { conversation: true } })
+    reference.release()
+  }
+  if (turnInfo === null) return { ok: false, reason: 'turn-outline-unavailable' }
+
+  // 若该轮还没载入，先翻历史。loadThrough 是官方 turn-jump loader。
+  if (session !== null && typeof session.loadThrough === 'function') {
+    try {
+      await session.loadThrough(turnInfo.seq)
+    } catch (error) {
+      console.warn(`[${PKG}] locateEvent: loadThrough failed:`, error)
+    }
+  }
+
+  // 等目标行挂载：会话切换、分页都可能是异步 commit。多帧重试，超时就停。
+  // 两层定位：先用 anchorKey 精确命中事件行；找不到再降级到该轮首行。
+  const escaped = (value) => String(value).replace(/["\\]/g, '\\$&')
+  const deadline = Date.now() + 6000
+  for (;;) {
+    const scoped = document.querySelector(`[data-conversation-session="${sessionId}"]`)
+    if (scoped !== null) {
+      const exactRow = anchorKey !== null && anchorKey !== undefined
+        ? scoped.querySelector(`[data-chat-node-key="${escaped(anchorKey)}"]`) : null
+      const fallbackRow = scoped.querySelector(`[data-chat-turn="${turnInfo.turn}"]`)
+      const row = exactRow ?? fallbackRow
+      if (row !== null) {
+        if (typeof row.scrollIntoView === 'function') {
+          row.scrollIntoView({ block: 'start', behavior: 'auto' })
+        }
+        return { ok: true, turn: turnInfo.turn, exact: exactRow !== null }
+      }
+    }
+    if (Date.now() > deadline) return { ok: false, reason: 'row-not-mounted', turn: turnInfo.turn }
+    await new Promise(resolve => setTimeout(resolve, 80))
   }
 }
 
@@ -2797,6 +2927,9 @@ function createController(ctx) {
       } catch (error) {
         console.warn(`[${PKG}] open session failed:`, error)
       }
+    },
+    locateEvent(sessionId, seq, anchorKey) {
+      return locateEvent(sessions, uiWorkspace, sessionId, seq, PKG, anchorKey)
     },
     restoreArchived(id) {
       try {
@@ -2900,7 +3033,7 @@ const BEHAVIOR_VERSION = 1
     // 让 apply 阶段还能取到 React。第一版漏了这一步，插件在真机上静默不生效。
     setModuleRequire(require);
 
-    Object.assign(exports, { TABS, RECENT_LIMIT, GROUP_LIMIT, SNIPPET_MAX_CHARS, UNGROUPED_KEY, TIME_RANGES, timeRangeLabels, inTimeRange, normalizeText, lengthPreserving, TIER_PREFIX, TIER_SUBSTRING, TIER_SUBSEQUENCE, locateTerm, splitSymbol, parseSearchQuery, mergeRanges, matchText, clipSnippet, SEARCH_HISTORY_LIMIT, SEARCH_HISTORY_KEY, pushSearchHistory, exportResultsMarkdown, detectLanguage, shouldDrag, buildOwnership, computeResults, flattenResults, moveSelection, shiftTab, formatRelativeTime, tabLabels, STYLE_TEXT, highlight, createSearchPanel, PKG, inject, COMMAND_ID, WANTED_BINDING, CONTENT_SEARCH_TIMEOUT_MS, safeGet, readSnapshot, subscribeSnapshot, normalizeRows, isChineseLocale, searchContent, injectStyle, installCommand, BINDING_CLAIM_KEY, waitForConfig, applyBinding, HEADER_SELECTOR, installSidebarButton, installOverlay, createController, setModuleRequire, resolveReact, apply, BEHAVIOR_VERSION });
+    Object.assign(exports, { TABS, RECENT_LIMIT, GROUP_LIMIT, SNIPPET_MAX_CHARS, UNGROUPED_KEY, TIME_RANGES, timeRangeLabels, inTimeRange, normalizeText, lengthPreserving, TIER_PREFIX, TIER_SUBSTRING, TIER_SUBSEQUENCE, locateTerm, splitSymbol, parseSearchQuery, mergeRanges, matchText, clipSnippet, SEARCH_HISTORY_LIMIT, SEARCH_HISTORY_KEY, pushSearchHistory, exportResultsMarkdown, detectLanguage, shouldDrag, buildOwnership, computeResults, flattenResults, moveSelection, shiftTab, formatRelativeTime, tabLabels, findTurnForSeq, STYLE_TEXT, highlight, createSearchPanel, PKG, inject, COMMAND_ID, WANTED_BINDING, CONTENT_SEARCH_TIMEOUT_MS, safeGet, readSnapshot, subscribeSnapshot, normalizeRows, isChineseLocale, searchContent, injectStyle, installCommand, BINDING_CLAIM_KEY, waitForConfig, applyBinding, HEADER_SELECTOR, installSidebarButton, installOverlay, createController, setModuleRequire, resolveReact, apply, BEHAVIOR_VERSION });
 
     return module.exports;
   }
