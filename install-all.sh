@@ -19,9 +19,9 @@ done
 
 for p in "${PLUGINS[@]}"; do
   if [[ -n "$LOCAL_DIR" ]]; then
-    spec="link:${LOCAL_DIR}/${p}"
+    spec="link:${LOCAL_DIR}/dsh-npie-${p}"
   else
-    spec="github:BannyLon/dsh-npie-hostkit#path:/${p}"
+    spec="github:BannyLon/dsh-npie-hostkit#path:/dsh-npie-${p}"
   fi
   echo "→ 安装 dsh-npie-${p} (${spec})"
   dsh plugin --profile "$PROFILE" add "$spec"
