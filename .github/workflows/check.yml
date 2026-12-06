@@ -1,0 +1,25 @@
+name: check
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  plugins:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        plugin: [fold, modeguide, notify, notrace, search, searchx]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        working-directory: dsh-npie-${{ matrix.plugin }}
+        run: npm install --ignore-scripts
+      - name: Run tests
+        working-directory: dsh-npie-${{ matrix.plugin }}
+        run: |
+          if [ "${{ matrix.plugin }}" = "search" ]; then npm run check; else npm test; fi
