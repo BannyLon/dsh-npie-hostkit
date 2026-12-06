@@ -35,6 +35,7 @@ import {
   detectLanguage,
   pushSearchHistory,
   exportResultsMarkdown,
+  findTurnForSeq,
   TIER_PREFIX,
   TIER_SUBSTRING,
   TIER_SUBSEQUENCE,
@@ -483,4 +484,24 @@ test('shouldDrag：只有按住左键时才允许拖动', () => {
   assert.equal(shouldDrag(true, 3), true, '左键+其他键 = 仍可拖')
   // 反向：丢 pointerup 导致 active 卡 true 时，buttons=0 也必须停
   assert.equal(shouldDrag(true, 0), false, '丢事件兜底：active 卡住也不能拖')
+})
+
+/* ───────────────────── 事件定位：seq → 轮次 ───────────────────── */
+
+test('findTurnForSeq：目标事件落在哪一轮', () => {
+  const outline = [
+    { turn: 1, seq: 2 },
+    { turn: 2, seq: 11 },
+    { turn: 3, seq: 25 },
+  ]
+  assert.deepEqual(findTurnForSeq(outline, 2), { turn: 1, seq: 2 }, '正好命中 turn/start')
+  assert.deepEqual(findTurnForSeq(outline, 5), { turn: 1, seq: 2 }, '轮内的工具事件归属该轮')
+  assert.deepEqual(findTurnForSeq(outline, 10), { turn: 1, seq: 2 }, '下一轮 start 前一位仍属本轮')
+  assert.deepEqual(findTurnForSeq(outline, 11), { turn: 2, seq: 11 }, '恰在下一轮 start 归属下一轮')
+  assert.deepEqual(findTurnForSeq(outline, 475), { turn: 3, seq: 25 }, '超出最后一条归属最后一轮')
+  // 反向：目标在第一条之前 → 无法归属，不能瞎猜。
+  assert.equal(findTurnForSeq(outline, 1), null, '早于第一条 turn/start 不归属任何轮')
+  assert.equal(findTurnForSeq([], 10), null, '空投影不归属')
+  assert.equal(findTurnForSeq(null, 10), null, '投影缺失不归属')
+  assert.equal(findTurnForSeq(outline, NaN), null, '非法 seq 不归属')
 })
