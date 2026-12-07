@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 
 import {
+  CHOKE_POINT_ROWS,
   GUARDED_ROWS,
   PROFILE_OPTIONAL_ROWS,
   STATUS,
@@ -95,30 +96,74 @@ test('auditRows：缺失 + 没禁用同时出现时两个数组都要对', () =>
   assert.ok(!r.missing.includes('product-analytics'))   // 进了 missingOptional
 })
 
+test('auditRows：扼守型 row 缺失时单列进 missingChokePoint，同时仍在 missing 里', () => {
+  const entries = Object.fromEntries(GUARDED_ROWS.map(id => [id, { disabled: true }]))
+  delete entries['otel']                                // 扼守型
+  const r = auditRows(makeLoader(entries))
+  assert.deepEqual(r.missingChokePoint, ['otel'])
+  assert.ok(r.missing.includes('otel'), 'missing 仍要包含它，不能从总清单里消失')
+  assert.equal(r.ok, true, '缺失不改 ok，ok 只反映「本该禁用却仍启用」')
+})
+
+test('auditRows：扼守型 row 正常禁用时 missingChokePoint 为空', () => {
+  const loader = makeLoader(Object.fromEntries(GUARDED_ROWS.map(id => [id, { disabled: true }])))
+  assert.deepEqual(auditRows(loader).missingChokePoint, [])
+})
+
 // ── auditMessages 分级 ────────────────────────────────────────────────────
 
 test('auditMessages：漏禁用走 error，缺失走 warn', () => {
-  const bad = auditMessages({ rows: [], enabled: ['otel'], missing: ['session-log-deepseek'], ok: false })
+  const bad = auditMessages({ rows: [], enabled: ['otel'], missing: ['session-log-deepseek'], missingChokePoint: [], ok: false })
   const levels = bad.map(m => m.level)
   assert.deepEqual(levels, ['error', 'warn'])
   assert.match(bad[0].message, /otel/)
   assert.match(bad[1].message, /session-log-deepseek/)
 })
 
+test('auditMessages：扼守型 row 缺失走 error，且不与普通缺失混在同一条', () => {
+  const msgs = auditMessages({
+    rows: [],
+    enabled: [],
+    missing: ['otel', 'session-log-deepseek'],
+    missingChokePoint: ['otel'],
+    ok: true,
+  })
+  // 扼守型 error 在前，普通缺失 warn 在后
+  assert.deepEqual(msgs.map(m => m.level), ['error', 'warn'])
+  assert.match(msgs[0].message, /扼守型/)
+  assert.match(msgs[0].message, /otel/)
+  assert.doesNotMatch(msgs[0].message, /session-log-deepseek/, '普通缺失不该混进扼守型的 error')
+  assert.match(msgs[1].message, /session-log-deepseek/)
+  assert.doesNotMatch(msgs[1].message, /otel/, '已按扼守型报过的 row 不该在 warn 里重复')
+})
+
+test('auditMessages：扼守型缺失 + 漏禁用 → 两条 error，顺序为「正在上报」优先', () => {
+  const msgs = auditMessages({
+    rows: [],
+    enabled: ['session-telemetry-otel'],
+    missing: ['otel'],
+    missingChokePoint: ['otel'],
+    ok: false,
+  })
+  assert.deepEqual(msgs.map(m => m.level), ['error', 'error'])
+  assert.match(msgs[0].message, /session-telemetry-otel/, '正在上报的排最前')
+  assert.match(msgs[1].message, /扼守型/)
+})
+
 test('auditMessages：全部生效且无缺失 → 只有一条 info', () => {
-  const good = auditMessages({ rows: new Array(7).fill({}), enabled: [], missing: [], ok: true })
+  const good = auditMessages({ rows: new Array(7).fill({}), enabled: [], missing: [], missingChokePoint: [], ok: true })
   assert.equal(good.length, 1)
   assert.equal(good[0].level, 'info')
   assert.match(good[0].message, /7 条 patch 已生效/)
 })
 
 test('auditMessages：只有缺失、没有漏禁用 → 只有 warn，不出 info', () => {
-  const msgs = auditMessages({ rows: [], enabled: [], missing: ['otel'], ok: true })
+  const msgs = auditMessages({ rows: [], enabled: [], missing: ['otel'], missingChokePoint: [], ok: true })
   assert.deepEqual(msgs.map(m => m.level), ['warn'])
 })
 
 test('auditMessages：能带上 DSH 版本号', () => {
-  const msgs = auditMessages({ rows: [], enabled: ['otel'], missing: [], ok: false }, { version: '0.2.3-alpha.4' })
+  const msgs = auditMessages({ rows: [], enabled: ['otel'], missing: [], missingChokePoint: [], ok: false }, { version: '0.2.3-alpha.4' })
   assert.match(msgs[0].message, /0\.2\.3-alpha\.4/)
 })
 
@@ -188,5 +233,15 @@ test('真实 cordis.patch.yml：每条禁用都带 config: {}', () => {
 test('真实 cordis.patch.yml：可选 row 清单是 GUARDED_ROWS 的子集', () => {
   for (const id of PROFILE_OPTIONAL_ROWS) {
     assert.ok(GUARDED_ROWS.includes(id), `optional row ${id} 不在 GUARDED_ROWS 里，永远不会被自检`)
+  }
+})
+
+test('扼守型 row 清单是 GUARDED_ROWS 的子集，且与可选 row 不重叠', () => {
+  for (const id of CHOKE_POINT_ROWS) {
+    assert.ok(GUARDED_ROWS.includes(id), `扼守型 row ${id} 不在 GUARDED_ROWS 里，永远不会被自检`)
+    assert.ok(
+      !PROFILE_OPTIONAL_ROWS.includes(id),
+      `扼守型 row ${id} 同时被标成可选，分级会自相矛盾`,
+    )
   }
 })
