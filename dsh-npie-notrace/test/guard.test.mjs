@@ -40,6 +40,28 @@ test('hostnameOf：string / URL / Request 三种入参，畸形与相对地址�
   assert.equal(hostnameOf('not a url'), undefined)
 })
 
+test('isBlocked：IP 直连不会误命中域名规则（后缀匹配不是子串匹配）', () => {
+  const hosts = normalizeHosts(DEFAULT_BLOCKED_HOSTS)
+  // 关键点：hostnameOf 对 IP 返回的是字面量，isBlocked 用 host === blocked 或
+  // host.endsWith('.' + blocked)，所以 1.2.3.4 既不等也不以 .deepseeksvc.com 结尾。
+  assert.equal(hostnameOf('https://1.2.3.4/v1/logs'), '1.2.3.4')
+  assert.equal(isBlocked('1.2.3.4', hosts), false)
+  assert.equal(isBlocked('10.0.0.1', hosts), false)
+  // IPv6 字面量同理
+  assert.equal(hostnameOf('http://[::1]:8080/x'), '[::1]')
+  assert.equal(isBlocked('[::1]', hosts), false)
+  // 但真正指向被拦域名的 IP 不在保护范围内——这是已知边界，不是 bug
+  assert.equal(isBlocked('deepseeksvc.com', hosts), true)
+})
+
+test('isBlocked：大小写与尾点已被归一化，不会因写法差异漏拦', () => {
+  const hosts = normalizeHosts(['DeepSeekSvc.com'])
+  // 少一级域名不算命中：deepseeksvc 本身不等于 deepseeksvc.com
+  assert.equal(isBlocked('deepseeksvc', hosts), false)
+  assert.equal(isBlocked('dsh-otel-collector.DeepSeekSvc.COM', hosts), true)
+  assert.equal(isBlocked('dsh-otel-collector.deepseeksvc.com.', hosts), true)
+})
+
 test('stripHeaders：删掉所有 x-deepseek-harness-* 头（大小写不敏感），保留普通头', () => {
   const removed = []
   const result = stripHeaders({
