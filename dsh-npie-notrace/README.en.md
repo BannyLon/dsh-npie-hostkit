@@ -13,6 +13,10 @@
 
 ---
 
+[← Back to dsh-npie-hostkit](../README.md)
+
+> This plugin is part of dsh-npie-hostkit: turn off telemetry and session-log uploads.
+
 Disable DeepSeek Harness's session-log upload, plugin inventory reporting, feedback telemetry, and desktop analytics/product events, and remove the identity headers and `dsh_*` fields from DeepSeek API requests. The domains to block can be configured on the settings page. A homegrown plugin verified against the desktop profile (`~/.dsh/profiles/desktop`) and DSH 0.2.3-alpha.4, mounted only via the profile — it does not modify DSH source code.
 
 [← 返回 dsh-npie-hostkit](../README.md)
@@ -27,14 +31,47 @@ Disable DeepSeek Harness's session-log upload, plugin inventory reporting, feedb
 | Feedback → OTLP (`dsh-otel-collector.deepseeksvc.com`) | The entire session (regardless of which model is used) | Only an environment-variable switch |
 | Desktop product analytics | Model name, CPU/memory/OS version, account user_id, device_id | The source code states "no user settings interface" |
 
-All the outbound paths above were verified against the 0.2.3-alpha.2 source code and re-confirmed on 0.2.3-alpha.4. Four layers work together with `cordis.patch.yml`:
+All the outbound paths above were verified against the 0.2.3-alpha.2 source code and re-confirmed on 0.2.3-alpha.4. Three mechanisms work together with `cordis.patch.yml`:
 
-1. **Disable loader rows** (first layer, the most thorough): `deepseek-llm-api-extensions` (extension field registry), `session-log-deepseek`, `plugin-package-inventory-deepseek`, `session-telemetry-otel`, `product-analytics`, `desktop-product-telemetry`, and `otel` are all `disabled: true`. The settings page only changes a row's `config`, not `disabled`, so no in-app switch can turn them back on.
-2. **fetch guard** (second layer): wrap `globalThis.fetch` in the host process to remove all `x-deepseek-harness-*` request headers, remove all top-level `dsh_*` fields from the JSON body, and reject requests to domains listed in `blockedHosts`. This guards against fields added in future versions that the patch does not yet cover. Ordinary requests (messages, keys, model selection) pass through unchanged.
-3. **Configurable**: `blockedHosts` is a volatile config; changes made on the settings page take effect on the next request, with no restart needed.
-4. **Audit** (third layer): after startup, verify that the first layer actually took effect; a missed disable is reported at `error` level. See "Patch effectiveness audit" below.
+1. **Disable loader rows** (the main line of defence, and the most thorough): `deepseek-llm-api-extensions` (extension field registry), `session-log-deepseek`, `plugin-package-inventory-deepseek`, `session-telemetry-otel`, `product-analytics`, `desktop-product-telemetry`, and `otel` are all `disabled: true`. The settings page only changes a row's `config`, not `disabled`, so no in-app switch can turn them back on.
+2. **`otel` is the choke point**: it sends nothing itself, but both `session-telemetry-otel` (`inject: ["sessions","otel"]`) and `host-product-telemetry-otel` (`inject: ["otel"]`) need it to load at all. Disabling this one row stops both the senders we know about and any sender upstream adds later that we do not know about — the only layer that covers **unknown** senders. (Exception: `product-analytics` is a browser-half plugin that goes through api-gateway rather than `otel`, so it is **not** under this umbrella and relies solely on its own row being disabled.)
+3. **fetch guard** (supplementary cleanup, not a line of defence): wrap `globalThis.fetch` in the host process to remove all `x-deepseek-harness-*` request headers, remove all top-level `dsh_*` fields from the JSON body, and reject requests to domains listed in `blockedHosts`. **Its coverage is limited — see "What the fetch guard can and cannot do" below.** Ordinary requests (messages, keys, model selection) pass through unchanged.
+4. **Configurable**: `blockedHosts` is a volatile config; changes made on the settings page take effect on the next request, with no restart needed.
+5. **Audit**: after startup, verify that the first layer actually took effect; a missed disable is reported at `error` level. See "Patch effectiveness audit" below.
 
 Verified in a temporary DSH_HOME with `dsh --dump-config --patch`: all 7 rows are marked `disabled: true` in that profile's merged tree. Each entry must include `config: {}`; otherwise rows that ship with a config in the baseline (such as `session-telemetry-otel`) are not matched.
+
+## What it covers, and what it cannot
+
+The goal of this plugin is "installed means nothing goes out", and **within the reach of the host process that holds**: every known telemetry and analytics path in the host process is closed, and no in-app switch can reopen them. It is not a substitute for network-layer protection, not because it is incomplete but because **some code does not run in the host process**.
+
+**Covered (verified in practice)**
+
+- Session-log upload (including `cwd`, command output, file contents)
+- Plugin inventory reporting
+- `x-deepseek-harness-*` identity headers and top-level `dsh_*` fields on requests
+- The whole-session OTLP upload triggered by feedback
+- Desktop product analytics (model name, CPU/memory/OS, account and device id)
+
+**Out of reach (structural, not a TODO)**
+
+- **Electron main process**: automatic update checks (`download.deepseek.com`) and some desktop analytics live in the app shell process; the plugin's host code cannot be loaded there.
+- **Non-fetch transports**: see the next section.
+- **Conversations you deliberately send to third-party models**: that is what the model service itself receives, not telemetry.
+- **Historical data already uploaded**: email `harness-privacy@deepseek.com` to request deletion.
+
+If what you want is "not one byte leaves this machine", what you need is a network-layer firewall (a domain allowlist), not a plugin. The two can be layered.
+
+## What the fetch guard can and cannot do
+
+Earlier versions of this README described the fetch guard as "guarding against fields added in future versions". That **overstated it**. Three boundaries are confirmed by test:
+
+1. **It only covers `globalThis.fetch`.** Any request going through `got`, `node:https`, or a raw socket bypasses it entirely. A concrete example: `dsh-otel` sends OTLP with `got.post()` (`dsh-otel/lib/index.js:8,71`). It is currently off because the `otel` row is `disabled: true` — **not** because of the guard.
+2. **It cannot intercept a reference captured at construction time.** Code shaped like `this.fetchImpl = options.fetch ?? globalThis.fetch` stores the fetch in effect at that moment and never consults `globalThis.fetch` again. If a module captures before the guard is installed, its later requests are not cleaned. (`dsh-llm-deepseek/lib/index.js:730` uses exactly this shape, but it constructs lazily, normally after the guard.)
+3. **It only removes top-level `dsh_*` fields.** A `dsh_*` key nested inside another object is preserved — deliberate, so it never deletes your own data.
+4. **It has an ordering relationship with other fetch wrappers.** `@deepseek-ai/dsh-experimental-inspector` also wraps `globalThis.fetch` (`dsh-experimental-inspector/lib/index.js:236`), and the install order decides which one sees a request first. On unload this plugin restores only the fetch it installed itself, so it never clobbers a later wrapper; but if inspector installs first and this plugin second, inspector sees the already-cleaned request.
+
+**So**: the guard's value is "clean up fetch-based requests in passing". The real defence is the row disables in items 1 and 2. To judge whether a channel is closed, look at `disabled`, not at the guard.
 
 ## Installation
 
@@ -74,7 +111,7 @@ Settings page → plugin "Disable Telemetry" →
 ## Version and compatibility
 
 - **Supported range**: `package.json`'s `dsh.engines.dsh` declares `>=0.1.2-alpha.2 || >=0.1.5-rc.2 || >=0.1.7-alpha.2`; each patch row has been verified to take effect individually in the 0.2.3-alpha.4 profile's merged tree.
-- **Tested version**: All tests pass on DeepSeek Harness **0.2.3-alpha.4** (all 30 green); the blocklist was verified against the 0.2.3-alpha.2 source code and re-confirmed on alpha.4.
+- **Tested version**: All tests pass on DeepSeek Harness **0.2.3-alpha.4** (all 37 green); the blocklist was verified against the 0.2.3-alpha.2 source code and re-confirmed on alpha.4.
 - **Required after every upgrade**: Every DSH upgrade may rename or add telemetry rows. After upgrading, use `npm test` to check whether the list still matches (pure-function tests, no need to start the app); if necessary, update the row ids in the patch to match the new version.
 - **Host-only plugin**: No browser client, hence no `client.js`/build output; all behavior lives in a single `index.js` patch override + fetch guard.
 
@@ -92,7 +129,8 @@ The result is that the telemetry item quietly comes back and nobody notices. So 
 |---|---|---|
 | Row exists and is disabled | Normal | `info` |
 | Row exists but is still enabled | **Genuinely leaked — telemetry may be reporting** | `error` |
-| Row does not exist | Upstream renamed or removed it; needs manual review | `warn` |
+| Choke-point row (`otel`) does not exist | **Backstop gone** — senders added later are no longer blocked | `error` |
+| Any other row does not exist | Upstream renamed or removed it; needs manual review | `warn` |
 
 Note that `product-analytics` / `desktop-product-telemetry` do not exist in pure CLI profiles; their absence is not a problem.
 
@@ -104,13 +142,17 @@ The audit is **read-only** and never patches by itself — auto-repairing would 
 - Device information submitted when signing in with a DeepSeek account. This can be avoided by signing in with an API Key instead of an account.
 - Content the server can already see: IP, API Key, User-Agent, and the conversation you send to the model itself.
 - Historical data that has already been uploaded. To request deletion, email `harness-privacy@deepseek.com`.
+- **Non-fetch transports**: requests through `got` / `node:https` / raw sockets are not governed by the fetch guard and rely on the corresponding row being disabled (see "What the fetch guard can and cannot do" above).
+- **Requests from other plugins**: if a third-party plugin registers a field on official requests, it will **silently stop working** once `deepseek-llm-api-extensions` is disabled (no error is raised). If such a plugin misbehaves after installation, come back to this note.
 
 ## Verification and upgrades
 
-- Unit tests: `npm test` (30 cases). Beyond domain matching, header removal, both body field-removal paths, and volatile hot updates, they also cover:
-  - the audit's classification and severity in each situation;
+- Unit tests: `npm test` (37 cases). Beyond domain matching, header removal, both body field-removal paths, and volatile hot updates, they also cover:
+  - the audit's classification and severity in each situation, including the **choke-point row's absence escalating to `error`** without being mixed into an ordinary-missing message;
   - **reconciliation against the real `cordis.patch.yml`**: the rows disabled in the file must exactly match `GUARDED_ROWS` in `audit.js`, so editing the YAML without updating the constant fails the test;
-  - every disable must carry `config: {}`, otherwise the loader semantics may not apply it.
+  - every disable must carry `config: {}`, otherwise the loader semantics may not apply it;
+  - the choke-point list and the optional-row list never overlap (which would make the severity self-contradictory);
+  - domain-matching boundaries such as direct IPs, letter case, and trailing dots.
 - **Run `npm test` after every DSH upgrade.** It is the cheapest way to spot a renamed row — you can tell whether the list still matches without starting the app.
 - Search the startup log for `dsh-npie-notrace` to see the audit result for that run.
 
