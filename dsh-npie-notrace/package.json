@@ -1,6 +1,6 @@
 {
   "name": "dsh-npie-notrace",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "关闭 DSH 的会话日志上传、插件清单上报、反馈遥测与桌面埋点，并去掉 DeepSeek 请求里的身份头和 dsh_* 字段；拦截域名可配置。",
   "type": "module",
   "license": "MIT",
