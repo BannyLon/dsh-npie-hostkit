@@ -30,7 +30,7 @@ export const Config = z.object({
 })
 
 export { readBlockedHosts, readAuditEnabled, mountAudit } from './core.js'
-export { GUARDED_ROWS, PROFILE_OPTIONAL_ROWS, STATUS, auditRows, inspectRow } from './audit.js'
+export { CHOKE_POINT_ROWS, GUARDED_ROWS, PROFILE_OPTIONAL_ROWS, STATUS, auditRows, inspectRow } from './audit.js'
 
 export function apply(ctx, config) {
   return coreApply(ctx, config)
