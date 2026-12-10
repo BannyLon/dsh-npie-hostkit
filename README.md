@@ -6,7 +6,7 @@
 
 **把 DeepSeek Harness 补齐成你想要的模样。**
 
-六个小而专的插件，分别修补宿主的六处缺口。按需单装，也可一键全装；不改 DSH 源码，只通过 profile 挂载。
+七个小而专的插件，分别修补宿主的七处缺口。按需单装，也可一键全装；不改 DSH 源码，只通过 profile 挂载。
 
 每个插件都有独立的中英 README，包含安装、配置、版本适配与已知边界。
 
@@ -21,7 +21,7 @@
 
 ## 为什么需要它
 
-DeepSeek Harness 把「一切皆插件」做到了极致，但默认体验里仍有一些空缺：超长消息把屏幕撑满、不知道该用哪个 Agent 预设、任务跑完了人不在电脑前却收不到通知、遥测默认上传、左侧会话搜索不好用……
+DeepSeek Harness 把「一切皆插件」做到了极致，但默认体验里仍有一些空缺：超长消息把屏幕撑满、不知道该用哪个 Agent 预设、任务跑完了人不在电脑前却收不到通知、思考模型偶尔想完就停没有正文、遥测默认上传、左侧会话搜索不好用……
 
 这个仓库不试图重做 DSH，只做**补位**：每个插件只解决一个具体问题，装与不装完全由你决定。
 
@@ -65,11 +65,11 @@ github:BannyLon/dsh-npie-hostkit#path:/dsh-npie-fold
 ```bash
 # 单个
 dsh plugin --profile web add github:BannyLon/dsh-npie-hostkit#path:/dsh-npie-fold
-# 一键六个（脚本只适用于非 desktop profile）
+# 一键七个（脚本只适用于非 desktop profile）
 bash <(curl -fsSL https://raw.githubusercontent.com/BannyLon/dsh-npie-hostkit/main/install-all.sh)
 ```
 
-脚本只是把单装命令对六个插件各执行一次。**没有「集合包」这个独立实体**，全装和单装用的是完全相同的加载机制，不会冲突；卸载单个：
+脚本只是把单装命令对七个插件各执行一次。**没有「集合包」这个独立实体**，全装和单装用的是完全相同的加载机制，不会冲突；卸载单个：
 
 ```bash
 dsh plugin --profile web remove dsh-npie-fold
@@ -95,21 +95,27 @@ bash install-all.sh --local "$PWD" --profile web
 dsh-npie-hostkit/
 ├── assets/hostkit-logo.svg      # 品牌标识
 ├── dsh-npie-fold/               # 对话流折叠
+├── dsh-npie-guard/              # 空停守卫
 ├── dsh-npie-modeguide/          # 模式推荐
 ├── dsh-npie-notify/             # 系统通知
 ├── dsh-npie-notrace/            # 关闭遥测
 ├── dsh-npie-search/             # 会话搜索面板
 ├── dsh-npie-searchx/            # 会话搜索服务
-└── install-all.sh               # 一键全装脚本
+├── install-all.sh               # 一键全装脚本
+├── LICENSE                      # MIT
+└── README.md                    # 本文件
 ```
 
 ## 常见问题
 
 **Q：全装和单装会冲突吗？**
-不会。全装脚本执行的就是六条单装命令，每个插件独立注册自己的 loader id，没有第二个「集合包」参与。
+不会。全装脚本执行的就是七条单装命令，每个插件独立注册自己的 loader id，没有第二个「集合包」参与。
 
 **Q：只装了 `search` 没装 `searchx` 会怎样？**
 面板正常工作，全文检索自动退回宿主 `sessions.search`（受 20 条上限影响），也搜不到工具输出。建议补装 `searchx`。
+
+**Q：`guard` 装了会不会打断模型自己的判断？**
+会有一点代价，这是它设计上的取舍。DSH 默认把「想完就停、没有正文」当作合法结束，理由是不想让这类模型陷入重试循环；`guard` 反过来取舍，把这种情况当失败重试。所以极少数「本来就打算不说话」的回复会被重试一次。如果你更在意不打断模型，就别装。
 
 **Q：`notrace` 会改 DSH 源码吗？**
 不会。它向 profile 叠加 patch 把遥测相关 row 设为 `disabled`，并在宿主进程包一层 fetch guard。DSH 升级后跑一次 `npm test` 可验证 row 是否仍对得上。
