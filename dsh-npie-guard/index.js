@@ -59,11 +59,16 @@ export function apply(ctx) {
   // session/event 里），不是可 ctx.on 挂载的钩子。dsh-agent 暴露的钩子只有
   // agent/pre-step、agent/turn-stopping 等（见 runtime-types.d.ts:333/423）。
   // payload 形如 { agent, messages, turn, step }，会话标识取 agent.session.id。
-  const resetFor = (payload) => {
+  //
+  // ⚠️ `agent/pre-step` 是 **waterfall** 模式（类型定义上有 @mode waterfall）：
+  // 签名是 (payload, next) => Promise<PreStepDecision>，hook 必须调用 next()
+  // 并把结果返回，否则整条链断掉，后续插件拿不到 next，就会报
+  // "next() called multiple times"。初版漏了 next，就是这个错。
+  ctx.on('agent/pre-step', (payload, next) => {
     const sessionId = payload?.agent?.session?.id;
     if (typeof sessionId === 'string') rewritesBySession.delete(sessionId);
-  };
-  ctx.on('agent/pre-step', resetFor);
+    return next();
+  });
 
   ctx.on('llm/stream', (options, next) => {
     // 注意：不能在这里 try/catch 包住整个返回。async generator 函数被调用时
