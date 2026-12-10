@@ -36,6 +36,7 @@ DeepSeek Harness 把「一切皆插件」做到了极致，但默认体验里仍
 | [对话流折叠](./dsh-npie-fold/README.md) `fold` | 超长消息不再撑满屏幕 | 用户消息气泡无限高、长文本粘贴占满输入框 |
 | [模式推荐](./dsh-npie-modeguide/README.md) `modeguide` | 一句话判断该用哪个 Agent 预设 | 四个预设分不清，选错模式事倍功半 |
 | [系统通知](./dsh-npie-notify/README.md) `notify` | 回合结束 / 等你操作时弹真通知 | ⌘W 关窗后不知道任务何时完成或正在等你 |
+| [空停守卫](./dsh-npie-guard/README.md) `guard` | 模型想完就停、没正文时自动重试 | 思考模型偶尔回个空，界面没正文，只能自己再发一次 |
 | [关闭遥测](./dsh-npie-notrace/README.md) `notrace` | 关掉会话日志上传与桌面埋点 | 默认上传会话日志、插件清单、反馈与产品分析 |
 | [会话搜索面板](./dsh-npie-search/README.md) `search` | 居中的全屏会话搜索面板 | 左侧栏原地展开的小搜索框不好用 |
 | [会话搜索服务](./dsh-npie-searchx/README.md) `searchx` | 面板的宿主侧检索能力 | 浏览器侧搜索只有 20 条上限、搜不到工具输出 |
@@ -47,7 +48,7 @@ DeepSeek Harness 把「一切皆插件」做到了极致，但默认体验里仍
 ### 环境要求
 
 - DeepSeek Harness **0.2.3-alpha.4**（macOS 桌面端）或兼容版本，且 `dsh` CLI 可用。
-- 六个插件均已在 0.2.3-alpha.4 实测通过测试。
+- 七个插件均已在 0.2.3-alpha.4 实测通过测试。
 
 ### 安装到桌面端（推荐）
 
@@ -57,7 +58,7 @@ DeepSeek Harness 把「一切皆插件」做到了极致，但默认体验里仍
 github:BannyLon/dsh-npie-hostkit#path:/dsh-npie-fold
 ```
 
-把 `dsh-npie-fold` 换成 `dsh-npie-modeguide` / `dsh-npie-notify` / `dsh-npie-notrace` / `dsh-npie-search` / `dsh-npie-searchx` 即可安装其它插件。装完 **完全退出 DSH 再打开**（`Cmd+Q`），浏览器强刷不够。
+把 `dsh-npie-fold` 换成 `dsh-npie-modeguide` / `dsh-npie-notify` / `dsh-npie-guard` / `dsh-npie-notrace` / `dsh-npie-search` / `dsh-npie-searchx` 即可安装其它插件。装完 **完全退出 DSH 再打开**（`Cmd+Q`），浏览器强刷不够。
 
 ### 安装到 web / 其它非 desktop profile（CLI）
 

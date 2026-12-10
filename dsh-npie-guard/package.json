@@ -1,0 +1,46 @@
+{
+  "name": "dsh-npie-guard",
+  "version": "0.1.0",
+  "private": false,
+  "type": "module",
+  "description": "修 DSH 的一个坑：reasoning 模型只吐半截思考就 stop、可见文本与工具调用都是零时，改写为可重试的 EMPTY_RESPONSE。零依赖，纯函数。",
+  "license": "MIT",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./empty-stop-guard": "./empty-stop-guard.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "empty-stop-guard.js",
+    "cordis.patch.yml",
+    "README.md",
+    "README.en.md",
+    "LICENSE",
+    "locale/*.json",
+    "icon.svg"
+  ],
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "empty-response",
+    "reasoning",
+    "guard"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "engines": {
+    "node": "^22.19.0 || >=24.0.0"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\"",
+    "check": "node --check index.js && node --check empty-stop-guard.js && node --test \"test/*.test.mjs\""
+  }
+}

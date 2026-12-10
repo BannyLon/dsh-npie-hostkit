@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        plugin: [fold, modeguide, notify, notrace, search, searchx]
+        plugin: [fold, guard, modeguide, notify, notrace, search, searchx]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

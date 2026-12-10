@@ -1,0 +1,8 @@
+- insert:
+    - id: npie-guard
+      name: 'dsh-npie-guard'
+      # 本插件没有可配置项，直接挂上就生效。
+      #
+      # 要关闭它，用 DSH 原生的 disabled 机制（在 profile 的 cordis.patch.yml 里写）：
+      #   - id: npie-guard
+      #     disabled: true

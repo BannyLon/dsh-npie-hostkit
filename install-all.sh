@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 一键安装 dsh-npie-hostkit 的全部 6 个插件（仅适用于非 desktop profile）。
+# 一键安装 dsh-npie-hostkit 的全部 7 个插件（仅适用于非 desktop profile）。
 # 注意：桌面端的 profile 由 Electron 独占管理，CLI 装不了；桌面端请在
 # Plugins 面板 → Add plugin 里逐个填 github:BannyLon/dsh-npie-hostkit#path:/dsh-npie-<插件>。
 # 用法：
@@ -10,7 +10,7 @@ set -euo pipefail
 # 本脚本对每个插件独立调用 dsh plugin add；全装与单装机制一致。
 
 PROFILE="web"
-PLUGINS=(fold modeguide notify notrace search searchx)
+PLUGINS=(fold guard modeguide notify notrace search searchx)
 LOCAL_DIR=""
 
 while [[ $# -gt 0 ]]; do

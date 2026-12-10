@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Empty-Stop Guard",
+    "description": "When a reasoning model stops after emitting only partial thinking, reclassify it as a retryable empty response so the turn no longer ends blank without notice."
+  }
+}

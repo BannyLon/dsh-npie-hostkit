@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="36" height="36" role="img" aria-label="NPIE 空停守卫">
+  <rect width="1000" height="1000" rx="217.21" fill="#1D1D1D"/>
+  <!-- 盾牌轮廓：守卫 -->
+  <path fill="#FFFFFF" d="M500 176 L748 264 L748 496 C748 656 640 764 500 824 C360 764 252 656 252 496 L252 264 Z"/>
+  <!-- 中心对话气泡：模型输出 -->
+  <path fill="#1D1D1D" d="M392 400 h216 a40 40 0 0 1 40 40 v112 a40 40 0 0 1 -40 40 h-96 l-72 64 v-64 h-48 a40 40 0 0 1 -40 -40 v-112 a40 40 0 0 1 40 -40 Z"/>
+  <!-- 三个点：空白回合 -->
+  <circle cx="440" cy="496" r="20" fill="#F9771D"/>
+  <circle cx="500" cy="496" r="20" fill="#F9771D"/>
+  <circle cx="560" cy="496" r="20" fill="#F9771D"/>
+  <!-- 右下角重试弧线：自动重试 -->
+  <path fill="none" stroke="#F9771D" stroke-width="34" stroke-linecap="round" d="M664 640 a96 96 0 1 0 20 -100"/>
+  <path fill="#F9771D" d="M700 512 l-6 76 l-72 -26 Z"/>
+</svg>
