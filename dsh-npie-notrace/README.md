@@ -85,7 +85,7 @@ github:BannyLon/dsh-npie-hostkit#path:/dsh-npie-notrace
 dsh plugin --profile web add github:BannyLon/dsh-npie-hostkit#path:/dsh-npie-notrace
 ```
 
-一键装齐六个插件的脚本**仅适用于非 desktop profile**（桌面端请在 Plugins 面板逐个添加）：
+一键装齐七个插件的脚本**仅适用于非 desktop profile**（桌面端请在 Plugins 面板逐个添加）：
 
 ```bash
 bash <(curl -fsSL https://raw.githubusercontent.com/BannyLon/dsh-npie-hostkit/main/install-all.sh)

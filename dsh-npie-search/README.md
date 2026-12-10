@@ -50,7 +50,7 @@ dsh plugin --profile web add github:BannyLon/dsh-npie-hostkit#path:/dsh-npie-sea
 github:BannyLon/dsh-npie-hostkit#path:/dsh-npie-searchx
 ```
 
-一键装齐六个插件（该脚本**只适用于非 desktop profile**，默认装到 desktop 会失败，桌面端别用）：
+一键装齐七个插件（该脚本**只适用于非 desktop profile**，默认装到 desktop 会失败，桌面端别用）：
 
 ```bash
 bash <(curl -fsSL https://raw.githubusercontent.com/BannyLon/dsh-npie-hostkit/main/install-all.sh)

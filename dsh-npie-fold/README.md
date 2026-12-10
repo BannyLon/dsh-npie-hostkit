@@ -41,7 +41,7 @@ github:BannyLon/dsh-npie-hostkit#path:/dsh-npie-fold
 dsh plugin --profile web add github:BannyLon/dsh-npie-hostkit#path:/dsh-npie-fold
 ```
 
-一键装齐六个插件的脚本（**面向非 desktop profile**；脚本默认 desktop 不可用，请勿在桌面端用）：
+一键装齐七个插件的脚本（**面向非 desktop profile**；脚本默认 desktop 不可用，请勿在桌面端用）：
 
 ```bash
 bash <(curl -fsSL https://raw.githubusercontent.com/BannyLon/dsh-npie-hostkit/main/install-all.sh)

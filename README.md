@@ -102,6 +102,7 @@ dsh-npie-hostkit/
 ├── dsh-npie-search/             # 会话搜索面板
 ├── dsh-npie-searchx/            # 会话搜索服务
 ├── install-all.sh               # 一键全装脚本
+├── CONTRIBUTING.md              # 新增插件时要同步的位置
 ├── LICENSE                      # MIT
 └── README.md                    # 本文件
 ```

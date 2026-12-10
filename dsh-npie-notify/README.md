@@ -48,7 +48,7 @@ github:BannyLon/dsh-npie-hostkit#path:/dsh-npie-notify
 ```bash
 # 单装本插件
 dsh plugin --profile web add github:BannyLon/dsh-npie-hostkit#path:/dsh-npie-notify
-# 一键装齐六个插件（仅适用于非 desktop profile）
+# 一键装齐七个插件（仅适用于非 desktop profile）
 bash <(curl -fsSL https://raw.githubusercontent.com/BannyLon/dsh-npie-hostkit/main/install-all.sh)
 ```
 
