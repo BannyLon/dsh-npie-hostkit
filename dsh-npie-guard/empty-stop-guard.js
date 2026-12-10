@@ -93,10 +93,18 @@ export function isEmptyStop(chunk, hasActionableOutput) {
  * @param {{warn?: Function}} [logger]
  * @param {{maxRewrites?: number}} [limits]
  *   单轮最多改写几次。默认 1。
+ *
  *   为什么需要上限：DSH 的 llm-retry 在 `always` mode 下**没有重试上限**
  *   （dsh-llm-retry/lib/index.js:164 直接 settleDownstream，不查 maxRetries）。
  *   遇到一个总是思考完就停的模型，不加闸门会无限重试、持续计费。
- *   这里设上限，超过就原样透传，让这一轮如实失败。
+ *
+ *   ⚠️ 计数器**不能**放在本函数里。DSH 的重试是重新发起一次请求
+ *   （llm-retry 挂在 `agent/request-error` 上，返回 retry 后主循环重发），
+ *   每次重试都会新建一个 guardEmptyStopStream 调用，局部计数会归零。
+ *   所以真实配额由调用方通过 `consumeRewrite` 提供，跨请求持有。
+ * @param {{consumeRewrite?: () => boolean}} [limits]
+ *   consumeRewrite: 申请一次改写配额。返回 false 表示配额用尽，不再改写。
+ *   缺省时退化为「不限制」，仅用于单测。
  * @returns {AsyncGenerator<object>}
  */
 export const DEFAULT_MAX_REWRITES = 1;
@@ -104,10 +112,9 @@ export const DEFAULT_MAX_REWRITES = 1;
 export async function* guardEmptyStopStream(source, options, logger, limits) {
   let hasActionableOutput = false;
   let hasReasoningOutput = false;
-  const maxRewrites = Number.isInteger(limits?.maxRewrites) && limits.maxRewrites >= 0
-    ? limits.maxRewrites
-    : DEFAULT_MAX_REWRITES;
-  let rewrites = 0;
+  const consumeRewrite = typeof limits?.consumeRewrite === 'function'
+    ? limits.consumeRewrite
+    : () => true;
 
   for await (const chunk of source) {
     // 记账：任何一步抛错都不影响透传
@@ -163,19 +170,27 @@ export async function* guardEmptyStopStream(source, options, logger, limits) {
       // 补不了就原样
     }
 
-    if (rewrite && rewrites >= maxRewrites) {
-      // 已达上限：不再改写，如实透传让这一轮失败，避免无限重试。
+    if (rewrite) {
+      // 向调用方申请配额。跨请求持有的计数器在这里判断，
+      // 所以重试导致的多次调用能正确累计。
+      let allowed = false;
       try {
-        logger?.warn?.(
-          `[npie-guard] 单轮改写已达上限 ${maxRewrites} 次，本轮不再改写；`
-          + '该模型可能总是思考完就停，请检查模型或 provider 配置',
-        );
-      } catch { /* 日志失败不影响透传 */ }
-      rewrite = false;
+        allowed = consumeRewrite() !== false;
+      } catch {
+        allowed = false;
+      }
+      if (!allowed) {
+        try {
+          logger?.warn?.(
+            '[npie-guard] 本会话改写配额已用尽，本轮不再改写；'
+            + '该模型可能总是思考完就停，请检查模型或 provider 配置',
+          );
+        } catch { /* 日志失败不影响透传 */ }
+        rewrite = false;
+      }
     }
 
     if (rewrite) {
-      rewrites += 1;
       let model = 'unknown';
       try {
         const provider = (options && options.provider) || 'unknown';

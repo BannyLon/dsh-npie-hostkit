@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": false,
   "type": "module",
-  "description": "修 DSH 的一个坑：reasoning 模型只吐半截思考就 stop、可见文本与工具调用都是零时，改写为可重试的 EMPTY_RESPONSE。零依赖，纯函数。",
+  "description": "换一种取舍：把「只有思考、没有正文」也当作失败来重试。DSH 默认把它当合法结束（避免让想完就停的模型陷入重试循环），本插件反过来取舍。零依赖，纯函数。",
   "license": "MIT",
   "main": "./index.js",
   "exports": {

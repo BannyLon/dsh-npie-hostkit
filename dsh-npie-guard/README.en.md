@@ -44,11 +44,13 @@ This plugin flips the trade-off: **treat "thinking only, no text" as a failure a
 
 | | Without it (DSH default) | With it |
 |---|---|---|
-| Model thinks then stops | Treated as a normal end; no text on screen | Treated as a failure; retried once |
-| The cost | Occasional empty turn; you resend manually | A rare reply that meant to stay silent gets retried |
-| Retry cap | — | **At most 1 rewrite per turn**; never loops |
+| Model thinks then stops | Treated as a normal end; no text | Treated as a failure; handed to DSH to retry |
+| The cost | Occasional turn with no text; you resend manually | A rare reply that meant to stay silent gets retried |
+| Rewrites | — | **One rewrite per session**, then it fails honestly |
 
-**So it's an optional trade-off, not a must-have.** Care more about "never see an empty turn"? Install it. Care more about "never override the model's own judgement"? Don't.
+> Two different numbers — don't mix them up. **1 rewrite** is this plugin's gate; **5 retries** is DSH's own default cap. After a rewrite the turn fails and DSH retries it, so from your side you may see up to 5 retries, but the plugin only rewrites the first one.
+
+**So it's an optional trade-off, not a must-have.** Care more about "never see a turn with no text"? Install it. Care more about "never override the model's own judgement"? Don't.
 
 ### About retry counts
 
@@ -60,7 +62,11 @@ But that number depends on your provider configuration:
 - `EMPTY_RESPONSE` may have been removed from the retryable list, in which case the turn just fails without retrying
 - with `always` mode, DSH has **no retry cap at all**
 
-The last one is the dangerous case: a model that always stops after thinking would retry forever and keep billing. So this plugin adds its own gate — **at most 1 rewrite per turn**. Past that it passes the finish through untouched, lets the turn fail honestly, and logs a warning.
+The last one is the dangerous case: a model that always stops after thinking would retry forever and keep billing.
+
+So this plugin adds its own gate: **one rewrite per session**. Once the budget is spent, later occurrences pass through untouched, the turn fails honestly, and a warning is logged.
+
+The counter is per-session and lives across requests — because DSH's retry re-issues a fresh request rather than replaying within one stream. It resets when a turn actually starts or ends.
 
 ## Install
 
@@ -195,6 +201,10 @@ The plugin sits at the exit of every model call and inspects the incoming chunks
 
 > Note "even just spaces counts". That's deliberate, to match DSH. DSH checks `content.length`; whitespace-only text has length 1, so it isn't empty. Being stricter here would rewrite turns where the model intentionally replied with whitespace.
 
+**One known edge case**: if a finish chunk is missing `reason` *and* carries only thinking, the plugin backfills `reason: stop` first, but the rewrite decision uses the original chunk. So that turn is **not** rewritten — it is treated as a normal end.
+
+The impact is small: a well-behaved adapter never sends a finish without `reason` (and a warning is logged when it happens). It's documented because it does exist.
+
 Only when *both* conditions hold — the finish reason is a normal stop **and** there is no actionable output — does it rewrite the chunk into a retryable empty response.
 
 `EMPTY_RESPONSE` is already in DSH's default retryable list, so the rewrite triggers a retry automatically.
@@ -233,7 +243,8 @@ npm run check
 - error finishes aren't double-rewritten
 - intermediate chunks are neither dropped nor added
 - finishes missing `reason` get backfilled, **with a warning logged**
-- **per-turn rewrite cap**: past the cap it passes through and warns; never loops
+- **per-session rewrite budget**: past the budget it passes through and warns; never loops
+- consecutive calls share one budget (simulates a real retry)
 - whitespace-only text counts as content (matches DSH, no false rewrites)
 - malformed chunks never throw
 - icon, locale, and manifest upgrade guards

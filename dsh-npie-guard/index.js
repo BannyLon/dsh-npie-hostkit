@@ -1,28 +1,27 @@
 /**
  * dsh-npie-guard —— 空停守卫。
  *
- * 治一个具体的坑：带思考能力的模型偶尔只流出半截 reasoning_content，
- * 然后以 finish_reason:"stop" 收尾，可见文本与工具调用都是零。
- * 用户看到的是一个空白回合，没有任何提示。
+ * 场景：带思考能力的模型偶尔只流出半截 reasoning_content，然后以
+ * finish_reason:"stop" 收尾，可见文本与工具调用都是零。这一轮就没有正文。
  *
  * 触发条件（三者同时成立）：模型带思考能力 + 这轮吐了思考内容 + 思考完直接停。
  *
- * 为什么 DSH 自己没兜住：
+ * DSH 为什么这样设计：
  *   dsh-llm-pi-ai 的 mapStopReason 只在 `message.content.length === 0` 时判
- *   EMPTY_RESPONSE。而 reasoning-only 时 content 里有一个 reasoning 块，
- *   长度非 0，于是漏过去了。
+ *   EMPTY_RESPONSE；dsh-llm-deepseek 用 `blocks.size === 0`。两条都只数内容块
+ *   数量。reasoning-only 时数量非 0，于是被判成正常结束。
  *
- * 本插件把这种 finish 块改写成可重试的 EMPTY_RESPONSE。因为 EMPTY_RESPONSE
- * 本来就在 dsh-llm 的 DEFAULT_RETRYABLE_CODES 里，重试由 dsh-llm-retry
- * 自动接手，不需要改重试表。
+ *   这是有意为之的取舍：把这种回复误判成失败，会让本来就打算想完就停的模型
+ *   陷入重试循环。
+ *
+ * 本插件换一种取舍：把「只有思考、没有正文」也当失败来重试。
+ * EMPTY_RESPONSE 本来就在 dsh-llm 的 DEFAULT_RETRYABLE_CODES 里，重试由
+ * dsh-llm-retry 自动接手，不需要改重试表。
  *
  * 零外部依赖，纯函数，可独立单测。
  */
 
 import { DEFAULT_MAX_REWRITES, guardEmptyStopStream } from './empty-stop-guard.js';
-
-/** 单轮最多改写几次。可用 profile 配置覆盖，见 cordis.patch.yml。 */
-const MAX_REWRITES = DEFAULT_MAX_REWRITES;
 
 export const name = 'npie-guard';
 
@@ -39,15 +38,47 @@ export const inject = [];
 //   - id: npie-guard
 //     disabled: true
 export function apply(ctx) {
-  // ctx.on 注册的监听随插件 fiber 自动清理，不需要手动 effect + dispose。
-  // 之前多套了一层 ctx.effect 去 dispose，卸载时会重复清理导致报错。
+  /**
+   * 按会话累计的改写次数。
+   *
+   * 为什么必须放在 apply 的闭包里：DSH 的重试不是在同一轮流里重来。
+   * dsh-llm-retry 挂在 `agent/request-error` 上（llm-retry/lib/index.js:185），
+   * 返回 { kind: 'retry' } 后主循环会重新发起一次请求，于是触发一次全新的
+   * `llm/stream`，插件也跟着重建所有局部变量。
+   *
+   * 计数器若定义在 guardEmptyStopStream 内部，每次重试都从 0 开始，闸门
+   * 永远不触发 —— 这正是初版的问题：always mode 下会无限重试。
+   *
+   * @type {Map<string, number>}
+   */
+  const rewritesBySession = new Map();
+
+  // 清零时机：一轮开始时清掉该会话的配额，让新的一轮重新有 1 次改写机会。
+  //
+  // 用 `agent/pre-step` 而不是 `step/start`：后者是**会话事件类型**（记录在
+  // session/event 里），不是可 ctx.on 挂载的钩子。dsh-agent 暴露的钩子只有
+  // agent/pre-step、agent/turn-stopping 等（见 runtime-types.d.ts:333/423）。
+  // payload 形如 { agent, messages, turn, step }，会话标识取 agent.session.id。
+  const resetFor = (payload) => {
+    const sessionId = payload?.agent?.session?.id;
+    if (typeof sessionId === 'string') rewritesBySession.delete(sessionId);
+  };
+  ctx.on('agent/pre-step', resetFor);
+
   ctx.on('llm/stream', (options, next) => {
-    try {
-      return guardEmptyStopStream(next(), options, ctx.logger, { maxRewrites: MAX_REWRITES });
-    } catch {
-      // 连包装都失败时，退化成完全不干预
-      return next();
-    }
+    // 注意：不能在这里 try/catch 包住整个返回。async generator 函数被调用时
+    // 不会同步抛错，catch 永远进不去；真进去了还会导致 next() 被调用两次，
+    // 等于向模型多发一次请求。异常处理放在 generator 内部逐块兜。
+    const sessionId = typeof options?.sessionId === 'string' ? options.sessionId : '';
+    return guardEmptyStopStream(next(), options, ctx.logger, {
+      maxRewrites: DEFAULT_MAX_REWRITES,
+      consumeRewrite: () => {
+        const used = rewritesBySession.get(sessionId) ?? 0;
+        if (used >= DEFAULT_MAX_REWRITES) return false;
+        rewritesBySession.set(sessionId, used + 1);
+        return true;
+      },
+    });
   });
 
   ctx.logger?.info?.('[npie-guard] 空停守卫已挂载（llm/stream）');

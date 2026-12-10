@@ -268,38 +268,79 @@ test('回归：保留原 finish 的其它字段（如 replayState）', async () 
   assert.equal(out[0].reason.kind, 'stop');
 });
 
-// ── 改写上限：防 always mode 无限重试 ──────────────────────────────────
-// DSH 的 llm-retry 在 always mode 下没有重试上限（dsh-llm-retry:164
-// 直接 settleDownstream，不查 maxRetries）。遇到总是思考完就停的模型，
-// 不加闸门会无限重试、持续计费。
+// ── 改写配额：防 always mode 无限重试 ──────────────────────────────────
+// DSH 的重试是**重新发起一次请求**（llm-retry 挂在 agent/request-error 上，
+// 返回 retry 后主循环重发），每次都会新建一次 guardEmptyStopStream 调用。
+// 所以配额必须由调用方跨请求持有 —— 下面用闭包计数器模拟真实场景。
 
-test('默认单轮最多改写 1 次', async () => {
-  const out = await runSafe([{ type: 'finish', reason: { kind: 'stop' } }]);
-  assert.equal(out.at(-1).reason.failure.code, 'EMPTY_RESPONSE');
+/** 造一个跨调用共享的配额发放器。 */
+function makeBudget(limit) {
+  let used = 0;
+  return {
+    consumeRewrite: () => {
+      if (used >= limit) return false;
+      used += 1;
+      return true;
+    },
+    get used() { return used; },
+  };
+}
+
+test('连续两次调用：第二次不再改写（模拟一次真实重试）', async () => {
+  const budget = makeBudget(1);
+  const emptyStop = [{ type: 'reasoning-delta', text: '想完了' }, { type: 'finish', reason: { kind: 'stop' } }];
+
+  const first = await collect(guardEmptyStopStream(from(emptyStop), {}, undefined, budget));
+  assert.equal(first.at(-1).reason.failure.code, 'EMPTY_RESPONSE', '第一次应改写');
+
+  const second = await collect(guardEmptyStopStream(from(emptyStop), {}, undefined, budget));
+  assert.equal(second.at(-1).reason.kind, 'stop', '第二次不应再改写，应如实失败');
+  assert.equal(budget.used, 1);
 });
 
-test('maxRewrites=0 时完全不改写', async () => {
+test('连续五次调用：只有第一次改写（对齐 normal mode 最多 5 次重试）', async () => {
+  const budget = makeBudget(1);
+  const emptyStop = [{ type: 'finish', reason: { kind: 'stop' } }];
+  const results = [];
+  for (let i = 0; i < 5; i += 1) {
+    const out = await collect(guardEmptyStopStream(from(emptyStop), {}, undefined, budget));
+    results.push(out.at(-1).reason.kind === 'error' ? 'rewritten' : 'passed');
+  }
+  assert.deepEqual(results, ['rewritten', 'passed', 'passed', 'passed', 'passed']);
+});
+
+test('配额用尽时打 warn', async () => {
+  const budget = makeBudget(1);
+  const warns = [];
+  const logger = { warn: (m) => warns.push(m) };
+  const emptyStop = [{ type: 'finish', reason: { kind: 'stop' } }];
+  await collect(guardEmptyStopStream(from(emptyStop), {}, logger, budget));
+  await collect(guardEmptyStopStream(from(emptyStop), {}, logger, budget));
+  assert.ok(warns.some((w) => w.includes('配额已用尽')), '用尽时应告警');
+});
+
+test('正常回复不消耗配额', async () => {
+  const budget = makeBudget(1);
+  await collect(guardEmptyStopStream(
+    from([{ type: 'text-delta', text: '正常回答' }, { type: 'finish', reason: { kind: 'stop' } }]),
+    {}, undefined, budget,
+  ));
+  assert.equal(budget.used, 0, '有正文的回合不该消耗改写配额');
+});
+
+test('配额为 0 时完全不改写', async () => {
+  const budget = makeBudget(0);
   const out = await collect(guardEmptyStopStream(
-    from([{ type: 'finish', reason: { kind: 'stop' } }]), {}, undefined, { maxRewrites: 0 },
+    from([{ type: 'finish', reason: { kind: 'stop' } }]), {}, undefined, budget,
   ));
   assert.equal(out.at(-1).reason.kind, 'stop');
 });
 
-test('达到上限后原样透传并告警', async () => {
-  const warns = [];
-  const logger = { warn: (m) => warns.push(m) };
-  // 一个流里塞两个空停 finish（模拟被反复改写的情形）
+test('不传 consumeRewrite 时退化为不限制（仅单测用）', async () => {
   const out = await collect(guardEmptyStopStream(
-    from([
-      { type: 'finish', reason: { kind: 'stop' } },
-      { type: 'finish', reason: { kind: 'stop' } },
-    ]), {}, logger, { maxRewrites: 1 },
+    from([{ type: 'finish', reason: { kind: 'stop' } }]), {}, undefined, {},
   ));
-  const finishes = out.filter((c) => c.type === 'finish');
-  // 第一个被改写，第二个原样
-  assert.equal(finishes[0].reason.failure.code, 'EMPTY_RESPONSE');
-  assert.equal(finishes[1].reason.kind, 'stop');
-  assert.ok(warns.some((w) => w.includes('上限')), '达上限时应告警');
+  assert.equal(out.at(-1).reason.failure.code, 'EMPTY_RESPONSE');
 });
 
 test('缺 reason 补齐时会告警（不静默掩盖上游问题）', async () => {
