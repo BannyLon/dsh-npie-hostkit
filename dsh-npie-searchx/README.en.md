@@ -6,12 +6,16 @@
 
 [![check](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml/badge.svg)](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml)
 [![license](https://img.shields.io/badge/license-MIT-6d3bf5.svg)](../LICENSE)
-[![dsh](https://img.shields.io/badge/dsh-0.2.3--alpha.4-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
+[![dsh](https://img.shields.io/badge/dsh-0.3.0--rc.1-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
 [![suite](https://img.shields.io/badge/part%20of-dsh--npie--hostkit-6d3bf5.svg)](../README.md)
 
 </div>
 
 ---
+
+[← Back to dsh-npie-hostkit](../README.md)
+
+> This plugin is part of dsh-npie-hostkit: the host-side search service behind the search panel.
 
 The host-side capability service for the "Session Search Panel" (`dsh-npie-search`). It exposes the host's internal `sessionQuery` capability to the browser-side search panel through DSH's Typert Remote mechanism.
 
@@ -32,7 +36,7 @@ github:BannyLon/dsh-npie-hostkit#path:/dsh-npie-searchx
 ```bash
 # Install this plugin only (non-desktop profile)
 dsh plugin --profile web add github:BannyLon/dsh-npie-hostkit#path:/dsh-npie-searchx
-# Install all six plugins in one go (non-desktop profiles only)
+# Install all seven plugins in one go (non-desktop profiles only)
 bash <(curl -fsSL https://raw.githubusercontent.com/BannyLon/dsh-npie-hostkit/main/install-all.sh)
 ```
 
@@ -63,8 +67,8 @@ A return of `count > 20` means breaking the 20-result limit is effective. The fu
 
 ## Version and compatibility
 
-- **Supported range**: The `dsh.engines.dsh` declaration in `package.json` is a loose range that covers 0.2.3-alpha.4.
-- **Tested version**: Registration tests have been run successfully on DeepSeek Harness **0.2.3-alpha.4** (1 test, all green), exposing the three Remote methods `searchSessions` / `searchEvents` / `readEvent`.
+- **Supported range**: The `dsh.engines.dsh` declaration in `package.json` is a loose range that covers 0.3.0-rc.1.
+- **Tested version**: Loads and passes all tests on DeepSeek Harness **0.3.0-rc.1** (9 tests, all green), exposing the three Remote methods `searchSessions` / `searchEvents` / `readEvent`.
 - **0.2.3-alpha.4 compatibility fix**: Earlier versions declared `@deepseek-ai/dsh-typert-protocol` as a version-pinned `peerDependencies`, which DSH's compatibility gate judged as "incompatible". It now uses a plugin-bundled copy (the protocol package's source is byte-identical from alpha.3 to alpha.4, and cross-copy type checks rely on `Symbol.for`), the version declaration is unified under `dsh.engines.dsh`, and an `npm test` version gate guard has been added.
 - **Avoided API removal**: 0.2.3-alpha.1 removed `ctx.sessionQuery.inspectSession`; this plugin only uses `searchSessions` / `searchEvents` / `readEvent` / `listSessions` and does not touch the removed API.
 

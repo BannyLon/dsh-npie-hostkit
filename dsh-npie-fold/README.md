@@ -6,7 +6,7 @@
 
 [![check](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml/badge.svg)](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml)
 [![license](https://img.shields.io/badge/license-MIT-6d3bf5.svg)](../LICENSE)
-[![dsh](https://img.shields.io/badge/dsh-0.2.3--alpha.4-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
+[![dsh](https://img.shields.io/badge/dsh-0.3.0--rc.1-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
 [![suite](https://img.shields.io/badge/part%20of-dsh--npie--hostkit-6d3bf5.svg)](../README.md)
 
 </div>
@@ -60,9 +60,9 @@ bash <(curl -fsSL https://raw.githubusercontent.com/BannyLon/dsh-npie-hostkit/ma
 
 ## 版本与适配
 
-- **支持范围**：`package.json` 的 `dsh.engines.dsh` 声明为 `>=0.2.2-rc.3 <0.3.0`。
-- **实测版本**：已在 DeepSeek Harness **0.2.3-alpha.4**（macOS 桌面端）跑通全部测试（57 项全绿）。
-- **React 19**：0.2.3-alpha.2 起宿主客户端改为 React 19。本插件不接管 React 子树，只在气泡父节点追加按钮、从 fiber 链读取 `sessionId`，不调用任何 React API；全局 `React` 缺失时优雅降级，因此跨 React 18/19 不需改动。
+- **支持范围**：`package.json` 的 `dsh.engines.dsh` 声明为 `>=0.2.2-rc.3 <0.3.0`（`0.3.0-rc.1` 作为 0.3.0 的预发布版按 semver 也落在区间内）。注意这行是**自述**：宿主的兼容闸门只读 `package.json` **顶层**的 `engines.dsh`，没有才看 `peerDependencies`，`dsh.engines` 这一层它不读 —— 所以这行目前不参与任何拦截，纯粹是给人看的。
+- **实测版本**：已在 DeepSeek Harness **0.3.0-rc.1**（macOS 桌面端）跑通全部测试（62 项全绿）。
+- **React 19 与 0.3.0**：0.2.3-alpha.2 起宿主客户端改为 React 19；**0.3.0 起宿主不再把 React 挂到全局**，`window.React` 恒为 `undefined`。气泡按钮那条链路仍然只碰 DOM：在气泡父节点追加按钮、从 fiber 链读 `sessionId`，不调用 React API。但**粘贴接管要注册插槽组件**，必须真拿到 React —— 所以 `build.mjs` 的外壳把 `require` 传给 factory（`factory: (require) => …`），优先 `require('react')`，全局变量只作老宿主的兜底。少了这一步插槽链路恒为 `null`，粘贴转文件会静默不生效（0.3.0 现场实测），因此配了一条反向判据：把外壳改成 `factory: ()` 时必须取不到 React。
 - **构建产物**：`client.js` 由 `build.mjs` 生成，头部带 `source-sha1`。从 Git 安装时不会跑构建，仓库内提交的 `client.js` 即最终产物；改源码后须 `node build.mjs --check` 自检一致性。
 
 ## 工作方式

@@ -6,7 +6,7 @@
 
 [![check](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml/badge.svg)](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-6d3bf5.svg)](../LICENSE)
-[![dsh](https://img.shields.io/badge/dsh-0.2.3--alpha.4-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
+[![dsh](https://img.shields.io/badge/dsh-0.3.0--rc.1-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
 [![suite](https://img.shields.io/badge/part%20of-dsh--npie--hostkit-6d3bf5.svg)](../README.md)
 
 [English](README.en.md) · 简体中文
@@ -23,8 +23,8 @@
 
 ## 版本与适配
 
-- **支持范围**：`package.json` 的 `dsh.engines.dsh` 声明为 `>=0.1.2-alpha.2 || >=0.1.5-rc.2 || >=0.1.7-alpha.2`，覆盖 0.2.3-alpha.4。
-- **实测版本**：已在 DeepSeek Harness **0.2.3-alpha.4**（macOS 桌面端）跑通全部测试（122 项全绿），类型体检 0 错。
+- **支持范围**：`package.json` 的 `dsh.engines.dsh` 声明为 `>=0.1.2-alpha.2 || >=0.1.5-rc.2 || >=0.1.7-alpha.2`，覆盖 0.3.0-rc.1。
+- **实测版本**：已在 DeepSeek Harness **0.3.0-rc.1**（macOS 桌面端）跑通全部测试（122 项全绿），类型体检 0 错。
 - **能力表来源**：模式对照表从**当前运行版本的内核预设**解析，不用写死的旧表；升级 DSH 后表会自动跟随，无需改插件。
 - **构建产物**：`client.js` 由 `build.mjs` 生成，头部带 `source-sha1`；Git 安装拉仓库内已提交的产物，不跑构建。改源码后 `npm run check` 自检（含产物新鲜度 + 评测）。
 

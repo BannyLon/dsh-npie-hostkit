@@ -6,7 +6,7 @@
 
 [![check](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml/badge.svg)](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml)
 [![license](https://img.shields.io/badge/license-MIT-6d3bf5.svg)](../LICENSE)
-[![dsh](https://img.shields.io/badge/dsh-0.2.3--alpha.4-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
+[![dsh](https://img.shields.io/badge/dsh-0.3.0--rc.1-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
 [![suite](https://img.shields.io/badge/part%20of-dsh--npie--hostkit-6d3bf5.svg)](../README.md)
 
 </div>
@@ -16,6 +16,8 @@
 Turns "the task is done" and "it is waiting for you" into a real system notification: the app name and icon are DeepSeek Harness, and one click brings the window back. On the desktop, `⌘W` closing the window does not quit and the backend keeps running — without this notification you have no way of knowing when it finishes or when it is waiting for you.
 
 [← Back to dsh-npie-hostkit](../README.md)
+
+> This plugin is part of dsh-npie-hostkit: a real system notification on turn end or pending interaction.
 
 ## What it does
 
@@ -46,7 +48,7 @@ github:BannyLon/dsh-npie-hostkit#path:/dsh-npie-notify
 ```bash
 # Install just this plugin
 dsh plugin --profile web add github:BannyLon/dsh-npie-hostkit#path:/dsh-npie-notify
-# Install all six plugins in one go (non-desktop profiles only)
+# Install all seven plugins in one go (non-desktop profiles only)
 bash <(curl -fsSL https://raw.githubusercontent.com/BannyLon/dsh-npie-hostkit/main/install-all.sh)
 ```
 
@@ -88,10 +90,10 @@ After changing the config you **must quit and reopen DeepSeek Harness** (the hos
 
 ## Version and compatibility
 
-- **Supported range**: `package.json` declares `dsh.engines.dsh` as `>=0.2.0`, covering the entire 0.2.x series.
-- **Tested version**: All tests pass on DeepSeek Harness **0.2.3-alpha.4** (macOS desktop) (44 tests all green).
+- **Supported range**: `package.json` declares `dsh.engines.dsh` as `>=0.2.0`, which covers the entire 0.2.x series and 0.3.0-rc.1.
+- **Tested version**: All tests pass on DeepSeek Harness **0.3.0-rc.1** (macOS desktop) (44 tests all green).
 - **Key adaptation in 0.2.3**: From 0.2.3 on, "pending interaction" is provided by a standalone Cordis service `uiSession.sessionStatus`. This plugin obtains it with `ctx.inject(['uiSession', 'uiSession.sessionStatus'], ...)`; when the injection is unavailable, it automatically falls back to the `api-session/status` channel. Older versions read `sessionStatus` as a property of `uiSession`, which throws an error — this plugin avoids that.
-- **Route authentication**: From 0.2.3 on, WebServer routes require authentication by default. This plugin's trust boundary uses **the session cookie that only the main process can inject** (on the desktop, under `dsh-app://app`, `Origin`/`Host` are removed by the forwarding layer, so you cannot rely on comparing same-origin), and it was measured to work correctly under 0.2.3-alpha.4.
+- **Route authentication**: From 0.2.3 on, WebServer routes require authentication by default. This plugin's trust boundary uses **the session cookie that only the main process can inject** (on the desktop, under `dsh-app://app`, `Origin`/`Host` are removed by the forwarding layer, so you cannot rely on comparing same-origin), and it was measured to work correctly under 0.2.3-alpha.4. Not re-checked on 0.3.0-rc.1: in an isolated web host `/api/npie-notify/log` answers 403 because no desktop forwarding layer injects that cookie — expected noise there, but the desktop verdict still needs a real-machine confirmation.
 - **Build artifact**: `client.js` is generated inline by `build.mjs`, with `source-sha1` in its header; a Git install pulls the artifact already committed in the repository and does not run a build.
 
 ## How it works

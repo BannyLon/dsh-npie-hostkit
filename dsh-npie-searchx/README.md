@@ -6,7 +6,7 @@
 
 [![check](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml/badge.svg)](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml)
 [![license](https://img.shields.io/badge/license-MIT-6d3bf5.svg)](../LICENSE)
-[![dsh](https://img.shields.io/badge/dsh-0.2.3--alpha.4-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
+[![dsh](https://img.shields.io/badge/dsh-0.3.0--rc.1-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
 [![suite](https://img.shields.io/badge/part%20of-dsh--npie--hostkit-6d3bf5.svg)](../README.md)
 
 </div>
@@ -65,8 +65,8 @@ await globalThis.__npieSearchX.searchSessions({ query: '搜索', limit: 60 })
 
 ## 版本与适配
 
-- **支持范围**：`package.json` 的 `dsh.engines.dsh` 声明为宽松范围，覆盖 0.2.3-alpha.4。
-- **实测版本**：已在 DeepSeek Harness **0.2.3-alpha.4** 跑通注册测试（1 项全绿），暴露 `searchSessions` / `searchEvents` / `readEvent` 三个 Remote 方法。
+- **支持范围**：`package.json` 的 `dsh.engines.dsh` 声明为宽松范围，覆盖 0.3.0-rc.1。
+- **实测版本**：已在 DeepSeek Harness **0.3.0-rc.1** 上加载并跑通全部测试（9 项全绿），暴露 `searchSessions` / `searchEvents` / `readEvent` 三个 Remote 方法。
 - **0.2.3-alpha.4 兼容修复**：早期版本把 `@deepseek-ai/dsh-typert-protocol` 写成锁死版本的 `peerDependencies`，被 DSH 兼容性闸门判为「不兼容」。现改为插件自带副本（协议包在 alpha.3 → alpha.4 源码逐字节相同，跨副本类型判断走 `Symbol.for`），版本声明统一走 `dsh.engines.dsh`，并加了 `npm test` 版本门护栏。
 - **API 移除规避**：0.2.3-alpha.1 移除了 `ctx.sessionQuery.inspectSession`；本插件只用 `searchSessions` / `searchEvents` / `readEvent` / `listSessions`，不触碰被移除的 API。
 

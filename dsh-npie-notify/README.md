@@ -6,7 +6,7 @@
 
 [![check](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml/badge.svg)](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml)
 [![license](https://img.shields.io/badge/license-MIT-6d3bf5.svg)](../LICENSE)
-[![dsh](https://img.shields.io/badge/dsh-0.2.3--alpha.4-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
+[![dsh](https://img.shields.io/badge/dsh-0.3.0--rc.1-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
 [![suite](https://img.shields.io/badge/part%20of-dsh--npie--hostkit-6d3bf5.svg)](../README.md)
 
 </div>
@@ -90,10 +90,10 @@ bash <(curl -fsSL https://raw.githubusercontent.com/BannyLon/dsh-npie-hostkit/ma
 
 ## 版本与适配
 
-- **支持范围**：`package.json` 的 `dsh.engines.dsh` 声明为 `>=0.2.0`，覆盖 0.2.x 全系。
-- **实测版本**：已在 DeepSeek Harness **0.2.3-alpha.4**（macOS 桌面端）跑通全部测试（44 项全绿）。
+- **支持范围**：`package.json` 的 `dsh.engines.dsh` 声明为 `>=0.2.0`，0.2.x 全系与 0.3.0-rc.1 都落在内。
+- **实测版本**：已在 DeepSeek Harness **0.3.0-rc.1**（macOS 桌面端）跑通全部测试（44 项全绿）。
 - **0.2.3 关键适配**：从 0.2.3 起「在等你操作」由独立 Cordis 服务 `uiSession.sessionStatus` 提供。本插件用 `ctx.inject(['uiSession', 'uiSession.sessionStatus'], ...)` 拿它，注入不可用时自动退回 `api-session/status` 兜底通道；旧版把 `sessionStatus` 当 `uiSession` 的属性读会抛错，本插件已规避。
-- **路由认证**：0.2.3 起 WebServer 路由默认要求认证。本插件的信任栅栏使用**只有主进程能注入的会话 cookie**（桌面端 `dsh-app://app` 下 `Origin`/`Host` 会被转发层删掉，不能靠比对同源），在 0.2.3-alpha.4 下实测正常。
+- **路由认证**：0.2.3 起 WebServer 路由默认要求认证。本插件的信任栅栏使用**只有主进程能注入的会话 cookie**（桌面端 `dsh-app://app` 下 `Origin`/`Host` 会被转发层删掉，不能靠比对同源），在 0.2.3-alpha.4 下实测正常；0.3.0-rc.1 上未复核这条（隔离 web 宿主里 `/api/npie-notify/log` 会 403，那里没有桌面端转发层注入的 cookie，属预期噪声，但桌面端的结论仍需真机确认）。
 - **构建产物**：`client.js` 由 `build.mjs` 内联生成，头部带 `source-sha1`；Git 安装拉的是仓库内已提交的产物，不跑构建。
 
 ## 工作方式

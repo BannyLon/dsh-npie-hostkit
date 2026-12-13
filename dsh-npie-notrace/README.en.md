@@ -6,7 +6,7 @@
 
 [![check](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml/badge.svg)](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml)
 [![license](https://img.shields.io/badge/license-MIT-6d3bf5.svg)](../LICENSE)
-[![dsh](https://img.shields.io/badge/dsh-0.2.3--alpha.4-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
+[![dsh](https://img.shields.io/badge/dsh-0.3.0--rc.1-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
 [![suite](https://img.shields.io/badge/part%20of-dsh--npie--hostkit-6d3bf5.svg)](../README.md)
 
 </div>
@@ -17,7 +17,7 @@
 
 > This plugin is part of dsh-npie-hostkit: turn off telemetry and session-log uploads.
 
-Disable DeepSeek Harness's session-log upload, plugin inventory reporting, feedback telemetry, and desktop analytics/product events, and remove the identity headers and `dsh_*` fields from DeepSeek API requests. The domains to block can be configured on the settings page. A homegrown plugin verified against the desktop profile (`~/.dsh/profiles/desktop`) and DSH 0.2.3-alpha.4, mounted only via the profile — it does not modify DSH source code.
+Disable DeepSeek Harness's session-log upload, plugin inventory reporting, feedback telemetry, and desktop analytics/product events, and remove the identity headers and `dsh_*` fields from DeepSeek API requests. The domains to block can be configured on the settings page. A homegrown plugin verified against the desktop profile (`~/.dsh/profiles/desktop`) and DSH 0.3.0-rc.1, mounted only via the profile — it does not modify DSH source code.
 
 [← 返回 dsh-npie-hostkit](../README.md)
 
@@ -111,7 +111,7 @@ Settings page → plugin "Disable Telemetry" →
 ## Version and compatibility
 
 - **Supported range**: `package.json`'s `dsh.engines.dsh` declares `>=0.1.2-alpha.2 || >=0.1.5-rc.2 || >=0.1.7-alpha.2`; each patch row has been verified to take effect individually in the 0.2.3-alpha.4 profile's merged tree.
-- **Tested version**: All tests pass on DeepSeek Harness **0.2.3-alpha.4** (all 37 green); the blocklist was verified against the 0.2.3-alpha.2 source code and re-confirmed on alpha.4.
+- **Tested version**: Loads and passes all tests on DeepSeek Harness **0.3.0-rc.1** (all 37 green). **Scope note**: on 0.3.0-rc.1 this round only verified "it loads and the suite is green"; the outbound paths were not re-verified row by row. The blocklist is still the one checked against the 0.2.3-alpha.2 source and re-confirmed on alpha.4.
 - **Required after every upgrade**: Every DSH upgrade may rename or add telemetry rows. After upgrading, use `npm test` to check whether the list still matches (pure-function tests, no need to start the app); if necessary, update the row ids in the patch to match the new version.
 - **Host-only plugin**: No browser client, hence no `client.js`/build output; all behavior lives in a single `index.js` patch override + fetch guard.
 

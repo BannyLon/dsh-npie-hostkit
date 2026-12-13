@@ -6,7 +6,7 @@
 
 [![check](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml/badge.svg)](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml)
 [![license](https://img.shields.io/badge/license-MIT-6d3bf5.svg)](../LICENSE)
-[![dsh](https://img.shields.io/badge/dsh-0.2.3--alpha.4-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
+[![dsh](https://img.shields.io/badge/dsh-0.3.0--rc.1-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
 [![suite](https://img.shields.io/badge/part%20of-dsh--npie--hostkit-6d3bf5.svg)](../README.md)
 
 </div>
@@ -108,7 +108,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/BannyLon/dsh-npie-hostkit/ma
 ## 版本与适配
 
 - **支持范围**：`package.json` 的 `dsh.engines.dsh` 声明为 `>=0.1.2-alpha.2 || >=0.1.5-rc.2 || >=0.1.7-alpha.2`。
-- **实测版本**：已在 DeepSeek Harness **0.2.3-alpha.4**（macOS 桌面端）跑通全部测试（58 项 + 面板探针 48 条断言全绿）。
+- **实测版本**：已在 DeepSeek Harness **0.3.0-rc.1**（macOS 桌面端）跑通全部测试（66 项全绿），并在这台机器的真机键位落盘文件上确认 `npie.searchPanel.open` 拿到了 `⌘K`、宿主 `session.search` 为未绑定。
 - **依赖服务**：全文检索通过配套的宿主侧服务 `dsh-npie-searchx`（Typert Remote）跨会话分页；远端未就绪或失败时自动退回宿主 `sessions.search`，功能不中断。两者建议同装。
 - **构建产物**：`client.js` 由 `build.mjs` 生成，头部带 `source-sha1`；Git 安装拉仓库内已提交的产物，不跑构建。改源码后 `node build.mjs --check` 自检。
 - **已知边界**：窄屏/触屏未做真机验证；面板会缩到 `100vw - 32px`。
@@ -122,6 +122,13 @@ bash <(curl -fsSL https://raw.githubusercontent.com/BannyLon/dsh-npie-hostkit/ma
 插件注册了一条新命令 `npie.searchPanel.open`，默认不占键位（避免和宿主 `session.search` 撞车），首次启动时通过宿主的「显式改键」把 `⌘K` 挪过来，同时把宿主那条设为未绑定。只做一次（`dsh.npie-search.claimed.v1` 记账），之后你自己在设置页改键，插件不再插手。
 
 > 注意：如果你把宿主搜索改回 `⌘K`，两条命令会冲突，其中一条会失效。要用本插件就别改回去。
+
+0.3.0-rc.1 的宿主把这条路收得更窄，下面四条都是这轮实测的结论 —— 写在这里，免得下次重新踩一遍：
+
+- **revision 一直在动。** 宿主每次注册命令都会走 `syncDefinitions()` → `setDefinitions()` → `accept()`，而 `accept()` 每次都换一个新 revision。启动期各插件陆续注册，**手里那份 revision 到下一次调用时必然过期**，`edit` 直接回 `stale`。所以每次投递前都要重读发布快照，且只在「读到的 revision ≠ 上一次实际投出去的」时才重投（上限 6 次、间隔 120ms）；同一个值再撞一遍还是 `stale`，重投没有意义。
+- **顺序不能反。** 想抢占别人**默认**键位的 `set` 会被判 `conflict`（`conflicts: ['session.search']`），所以必须**先把宿主那条 `set null` 让开、再占位**。「先占位、再让开」在 0.3.0 上永远失败。
+- **抢不到要回滚。** 占位失败就把 `session.search` 复位，不让你白丢 `⌘K`。
+- **浏览器版不接管。** 宿主对 `runtime === 'web'` 有浏览器保留键白名单，`⌘K` 不在内，`bindingIssue()` 直接判 `unsupported-browser`（这不是"被别的命令占了"，`conflicts` 是空数组）。桌面端 Electron 不受此限 —— 在 `dsh web` 里 ⌘K 抢不到是宿主策略，不是插件坏了。
 
 ### 它不做什么
 

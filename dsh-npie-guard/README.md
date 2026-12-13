@@ -9,7 +9,7 @@
 中文 · [English](README.en.md)
 
 [![license](https://img.shields.io/badge/license-MIT-6d3bf5.svg)](./LICENSE)
-[![dsh](https://img.shields.io/badge/dsh-0.2.3--alpha.4-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
+[![dsh](https://img.shields.io/badge/dsh-0.3.0--rc.1-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
 [![tests](https://img.shields.io/badge/tests-passing-brightgreen.svg)](./test)
 
 </div>

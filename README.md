@@ -12,7 +12,7 @@
 
 [![check](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml/badge.svg)](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml)
 [![license](https://img.shields.io/badge/license-MIT-6d3bf5.svg)](./LICENSE)
-[![dsh](https://img.shields.io/badge/dsh-0.2.3--alpha.4-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
+[![dsh](https://img.shields.io/badge/dsh-0.3.0--rc.1-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
 [![platform](https://img.shields.io/badge/platform-macOS%20%7C%20Web-6d3bf5.svg)](https://github.com/BannyLon/dsh-npie-hostkit)
 
 </div>
@@ -47,8 +47,8 @@ DeepSeek Harness 把「一切皆插件」做到了极致，但默认体验里仍
 
 ### 环境要求
 
-- DeepSeek Harness **0.2.3-alpha.4**（macOS 桌面端）或兼容版本，且 `dsh` CLI 可用。
-- 七个插件均已在 0.2.3-alpha.4 实测通过测试。
+- DeepSeek Harness **0.3.0-rc.1**（macOS 桌面端）或兼容版本，且 `dsh` CLI 可用。
+- 七个插件均已在 0.3.0-rc.1 实测通过测试。
 
 ### 安装到桌面端（推荐）
 
