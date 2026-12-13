@@ -35,9 +35,6 @@
     "macos"
   ],
   "dsh": {
-    "engines": {
-      "dsh": ">=0.2.0"
-    },
     "bundle": {
       "patch": "./cordis.patch.yml"
     },
@@ -50,7 +47,8 @@
     }
   },
   "engines": {
-    "node": "^22.19.0 || >=24.0.0"
+    "node": "^22.19.0 || >=24.0.0",
+    "dsh": ">=0.2.3-alpha.4"
   },
   "scripts": {
     "build": "node build.mjs",
