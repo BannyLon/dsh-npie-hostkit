@@ -37,9 +37,6 @@
     "recommend"
   ],
   "dsh": {
-    "engines": {
-      "dsh": ">=0.1.2-alpha.2 || >=0.1.5-rc.2 || >=0.1.7-alpha.2"
-    },
     "bundle": {
       "patch": "./cordis.patch.yml"
     },
@@ -90,5 +87,8 @@
   },
   "publishConfig": {
     "access": "public"
+  },
+  "engines": {
+    "dsh": ">=0.2.3-alpha.4"
   }
 }
