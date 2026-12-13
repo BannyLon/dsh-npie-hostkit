@@ -1,6 +1,6 @@
 /**
  * dsh-npie-search — 浏览器半区（由 build.mjs 生成，不要手改）。
- * source-sha1: 20a09c65ccff482411dfd3b6addef9f298db5981
+ * source-sha1: 745a5828b245defd3f631c6a6bda6eebd31d4bf4
  *
  * 改行为请改 src/*.js，然后 node build.mjs。
  */
@@ -2213,6 +2213,9 @@ const COMMAND_ID = 'npie.searchPanel.open'
 /** 要抢的键位。macOS 上 primary 展开成 meta，也就是 ⌘K。 */
 const WANTED_BINDING = { code: 'KeyK', modifiers: ['primary'] }
 
+/** 宿主自己的搜索命令：它默认占着 ⌘K，必须由它先松手我们才抢得到。 */
+const HOST_SEARCH_ID = 'session.search'
+
 /** 读全文检索的超时（毫秒）。宿主检索跑到一半卡住时，本地结果照常可用。 */
 const CONTENT_SEARCH_TIMEOUT_MS = 1200
 
@@ -2482,7 +2485,7 @@ function installCommand(ctx, open) {
   let cancelled = false
   applyBinding(shortcuts).then((ok) => {
     if (cancelled) return
-    console.info(`[${PKG}] shortcut claim:`, ok ? 'done' : 'not applied (see warnings above)')
+    console.info(`[${PKG}] shortcut claim:`, ok ? 'done' : 'not applied (host refused, or config not ready)')
   }).catch((error) => {
     if (cancelled) return
     console.warn(`[${PKG}] keyboard preference not applied:`, error)
@@ -2496,6 +2499,13 @@ function installCommand(ctx, open) {
 
 /** 标记「已经抢过 Cmd+K」，避免每次启动都把用户的改键覆盖掉。 */
 const BINDING_CLAIM_KEY = 'dsh.npie-search.claimed.v1'
+
+/** 抢键位时最多投递几次（每次都要重读发布快照）。 */
+const MAX_EDIT_ATTEMPTS = 6
+/** 两次投递之间留出的时间：够启动期别的插件把 `setDefinitions()` 走完。 */
+const RETRY_DELAY_MS = 120
+
+const delay = (ms) => new Promise((resolve) => { setTimeout(resolve, ms) })
 
 /**
  * 等宿主把键位配置读出来。
@@ -2580,33 +2590,98 @@ async function applyBinding(shortcuts, { timeoutMs = 10_000 } = {}) {
   }
 
   let current = ready
+  // ★ dsh 0.3.0-rc.1 的 revision 是**流动**的（宿主 dsh-client-shortcuts 源码）：
+  //   · `ShortcutPersistence.accept()` 每次都给一个新 UUID 当 revision；
+  //   · `ShortcutsService.register()` 每次都会 `syncDefinitions()` →
+  //     `adapter.get()` → `setDefinitions()` → `accept()`，**又换一次**；
+  //   · `edit(edit, revision)` 先比较 revision 才写盘，不等就返回 `stale`。
+  // 启动期各插件正在陆续注册命令，于是「上一步拿到的 revision」到下一步必然过期：
+  // 真机日志 `edit set npie.searchPanel.open -> stale`，⌘K 永远抢不下来。
+  // 只用「上一次返回的快照」重投一次也不够 —— 重投的间隙又被 churn 掉了。
+  //
+  // 所以每次投递前都重读一次发布快照；只有「手里的 revision 和上一次实际投出去的
+  // 不一样」才值得再投（一样就说明世界没动，同一个再撞一次照样 stale）。
+  // 上限 6 次 × 120ms：真被别人一直改写时也要退出，不许死循环。
+  const publishedRevision = () => {
+    const snapshot = readSnapshot(shortcuts.config, null)
+    if (snapshot === null || snapshot === undefined) return null
+    return typeof snapshot.revision === 'string' ? snapshot.revision : null
+  }
   const step = async (edit) => {
-    let result
-    try {
-      result = await shortcuts.edit(edit, current)
-    } catch (error) {
-      console.warn(`[${PKG}] edit threw for ${edit.id}:`, error)
-      throw error
+    let result = null
+    let used = current
+    let lastSent = null
+    for (let attempt = 0; attempt < MAX_EDIT_ATTEMPTS; attempt += 1) {
+      if (attempt > 0) await delay(RETRY_DELAY_MS)
+      const live = publishedRevision()
+      if (live !== null) {
+        // 发布快照还停在上一次投出去的那个 revision 上 ⇒ 世界没动，不重投。
+        if (live === lastSent) break
+        used = live
+      }
+      lastSent = used
+      try {
+        result = await shortcuts.edit(edit, used)
+      } catch (error) {
+        console.warn(`[${PKG}] edit threw for ${edit.id}:`, error)
+        throw error
+      }
+      // 每一步的结果都记下来：这条链路以前完全是黑盒，出问题只能猜。
+      const suffix = attempt === 0 ? '' : ` (retry ${attempt} with the republished revision)`
+      const blocked = Array.isArray(result?.conflicts) && result.conflicts.length > 0
+        ? ` (blocked by ${result.conflicts.join(', ')})`
+        : ''
+      const issue = typeof result?.issue === 'string' ? ` (issue ${result.issue})` : ''
+      console.info(`[${PKG}] edit ${edit.type} ${edit.id} -> ${result?.status}${suffix}${blocked}${issue}`)
+      if (result?.status !== 'stale') break
+      // stale 返回的快照是**持久层**自己的 revision，比 registry 那份更权威；
+      // 它还没被投过，下一轮就拿它去投。
+      const snapshot = result?.snapshot
+      if (snapshot !== null && snapshot !== undefined && typeof snapshot.revision === 'string') {
+        used = snapshot.revision
+      }
     }
-    // 每一步的结果都记下来：这条链路以前完全是黑盒，出问题只能猜。
-    console.info(`[${PKG}] edit ${edit.type} ${edit.id} -> ${result?.status}`)
     if (result?.snapshot?.revision !== undefined) current = result.snapshot.revision
     return result
   }
 
+  const claim = { type: 'set', id: COMMAND_ID, binding: WANTED_BINDING }
+  const release = { type: 'set', id: HOST_SEARCH_ID, binding: null }
+  const restore = { type: 'reset', id: HOST_SEARCH_ID }
   try {
-    // 先给自己占上，再把宿主的让开。顺序反了会有一瞬两家都绑着同一个键。
-    const mine = await step({ type: 'set', id: COMMAND_ID, binding: WANTED_BINDING })
+    // ★ 顺序在 0.3.0-rc.1 上**反过来了**：宿主的 `edit()` 会把「抢走别人默认键位」的操作
+    //   判成 `conflict` 直接拒绝（`displaced` 分支，protocol.js），所以先占位必定失败
+    //   （真机日志：`edit set npie.searchPanel.open -> conflict`）。
+    //   必须先让宿主的 `session.search` 松手，再占位；占不到就把它 `reset` 回默认，
+    //   不能让用户平白丢掉 ⌘K。
+    let mine = await step(claim)
     if (mine?.status !== 'saved') {
-      // conflict 是**确定的**结论（比如用户自己把 ⌘K 指给了别的命令），
-      // 这种不该每次启动都重试；not-ready/stale 只是时机问题，下次再来。
-      console.warn(`[${PKG}] could not claim the shortcut:`, mine?.status)
-      return false
-    }
-    const theirs = await step({ type: 'set', id: 'session.search', binding: null })
-    // 宿主那条让不出来（比如它已经不在了）不影响我们已经拿到键位。
-    if (theirs !== undefined && theirs.status !== 'saved') {
-      console.warn(`[${PKG}] host session.search not released:`, theirs?.status)
+      const blockedBy = Array.isArray(mine?.conflicts) ? mine.conflicts : []
+      // web 运行时（`dsh web` 网页版）有浏览器保留键白名单，⌘K 不在里面：
+      // 宿主 `bindingIssue()` 直接回 `unsupported-browser`（`runtime === 'desktop'` 时则完全放行）。
+      // 这是宿主策略而不是故障，安静说明一句就够，别每次启动刷一条 warning。
+      if (mine?.status === 'conflict' && mine.issue === 'unsupported-browser') {
+        console.info(`[${PKG}] web runtime refuses ⌘K as browser-unsafe; panel opens from the sidebar button`)
+        return false
+      }
+      if (mine?.status !== 'conflict' || !blockedBy.includes(HOST_SEARCH_ID)) {
+        // 用户自己把 ⌘K 指给了别的命令、或撞上保留键：这是**确定的**结论，
+        // 不该每次启动都重试。not-ready/stale 才是时机问题，留给下次。
+        console.warn(`[${PKG}] could not claim the shortcut:`, mine?.status, blockedBy, mine?.issue ?? '')
+        return false
+      }
+      const freed = await step(release)
+      if (freed?.status !== 'saved') {
+        console.warn(`[${PKG}] cannot release ${HOST_SEARCH_ID}; keeping its key:`, freed?.status)
+        return false
+      }
+      mine = await step(claim)
+      if (mine?.status !== 'saved') {
+        const undone = await step(restore)
+        console.warn(`[${PKG}] claim failed after releasing ${HOST_SEARCH_ID}:`, mine?.status,
+          'restored:', undone?.status)
+        return false
+      }
     }
     try {
       if (storage !== null && storage !== undefined) storage.setItem(BINDING_CLAIM_KEY, 'done')
@@ -3064,7 +3139,7 @@ const BEHAVIOR_VERSION = 1
     // 让 apply 阶段还能取到 React。第一版漏了这一步，插件在真机上静默不生效。
     setModuleRequire(require);
 
-    Object.assign(exports, { TABS, RECENT_LIMIT, GROUP_LIMIT, SNIPPET_MAX_CHARS, UNGROUPED_KEY, TIME_RANGES, timeRangeLabels, inTimeRange, normalizeText, lengthPreserving, TIER_PREFIX, TIER_SUBSTRING, TIER_SUBSEQUENCE, locateTerm, splitSymbol, parseSearchQuery, mergeRanges, matchText, clipSnippet, SEARCH_HISTORY_LIMIT, SEARCH_HISTORY_KEY, pushSearchHistory, exportResultsMarkdown, detectLanguage, shouldDrag, buildOwnership, computeResults, flattenResults, moveSelection, shiftTab, formatRelativeTime, tabLabels, findTurnForSeq, STYLE_TEXT, highlight, createSearchPanel, PKG, inject, COMMAND_ID, WANTED_BINDING, CONTENT_SEARCH_TIMEOUT_MS, safeGet, readSnapshot, subscribeSnapshot, normalizeRows, isChineseLocale, searchContent, injectStyle, installCommand, BINDING_CLAIM_KEY, waitForConfig, applyBinding, HEADER_SELECTOR, installSidebarButton, installOverlay, createController, setModuleRequire, resolveReact, apply, BEHAVIOR_VERSION });
+    Object.assign(exports, { TABS, RECENT_LIMIT, GROUP_LIMIT, SNIPPET_MAX_CHARS, UNGROUPED_KEY, TIME_RANGES, timeRangeLabels, inTimeRange, normalizeText, lengthPreserving, TIER_PREFIX, TIER_SUBSTRING, TIER_SUBSEQUENCE, locateTerm, splitSymbol, parseSearchQuery, mergeRanges, matchText, clipSnippet, SEARCH_HISTORY_LIMIT, SEARCH_HISTORY_KEY, pushSearchHistory, exportResultsMarkdown, detectLanguage, shouldDrag, buildOwnership, computeResults, flattenResults, moveSelection, shiftTab, formatRelativeTime, tabLabels, findTurnForSeq, STYLE_TEXT, highlight, createSearchPanel, PKG, inject, COMMAND_ID, WANTED_BINDING, HOST_SEARCH_ID, CONTENT_SEARCH_TIMEOUT_MS, safeGet, readSnapshot, subscribeSnapshot, normalizeRows, isChineseLocale, searchContent, injectStyle, installCommand, BINDING_CLAIM_KEY, MAX_EDIT_ATTEMPTS, RETRY_DELAY_MS, waitForConfig, applyBinding, HEADER_SELECTOR, installSidebarButton, installOverlay, createController, setModuleRequire, resolveReact, apply, BEHAVIOR_VERSION });
 
     return module.exports;
   }

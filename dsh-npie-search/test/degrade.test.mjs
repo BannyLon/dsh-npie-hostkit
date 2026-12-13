@@ -191,9 +191,9 @@ test('配置还在 loading 时，不能直接放弃接管 ⌘K', async () => {
   try {
     const ok = await exported.applyBinding(service, { timeoutMs: 3000 })
     assert.equal(ok, true, '配置从 loading 转 ready 后应当成功接管')
-    assert.ok(record.edits.length >= 2, '应当既占了自己的键位，也让宿主那条让开')
     assert.deepEqual(record.edits[0].edit, { type: 'set', id: 'npie.searchPanel.open', binding: { code: 'KeyK', modifiers: ['primary'] } })
-    assert.deepEqual(record.edits[1].edit, { type: 'set', id: 'session.search', binding: null })
+    // 这里没有 conflict ⇒ 不许顺手把宿主的 session.search 也清掉（见上一条判据）。
+    assert.equal(record.edits.length, 1, '没有冲突时只该投一次')
   } finally {
     delete globalThis.localStorage
   }
@@ -206,6 +206,196 @@ test('拿不到订阅时，轮询也要能等到配置就绪', async () => {
   try {
     const ok = await exported.applyBinding(service, { timeoutMs: 3000 })
     assert.equal(ok, true, '没有 subscribe 时应当靠轮询等到 ready')
+  } finally {
+    delete globalThis.localStorage
+  }
+})
+
+/**
+ * dsh 0.3.0-rc.1 的 revision 是**流动的**（依据宿主 `dsh-client-shortcuts` 源码）：
+ *   · `ShortcutPersistence.accept()` 每调用一次就换一个新 UUID 当 revision；
+ *   · `ShortcutsService.register()` **每次都会** `syncDefinitions()` →
+ *     `adapter.get()` → `setDefinitions()` → `accept()`，又换一次（异步）；
+ *   · `edit(edit, revision)` 先比较 revision 再写盘，不等就 `stale`。
+ * 启动期各插件陆续注册命令，所以「读到的 revision」到「拿去写盘」之间必然被换掉：
+ * 真机日志 `edit set npie.searchPanel.open -> stale`，⌘K 一直抢不下来。
+ *
+ * 注意：服务的 `readCurrent()` **不在对外接口上**（只在持久层与 web adapter 内部），
+ * 所以判据不许假设它存在 —— 只能靠 `config.getSnapshot()` 重读 published revision。
+ *
+ * 反向对照：世界一直不让步时必须有界退出并如实报失败，否则判据会变成恒真式。
+ */
+function createChurningShortcuts({ staleTimes = 1, hostHolds = true, failAfterRelease = false, webRefusal = false } = {}) {
+  const record = { edits: [] }
+  let sequence = 4
+  let published = 'rev-0'
+  const publish = () => { sequence += 1; published = `rev-${sequence}`; return published }
+  const left = new Map()
+  const wanted = { code: 'KeyK', modifiers: ['primary'] }
+  // 宿主 `session.search` 手里有没有 ⌘K：`set` 成 null 才算让开，`reset` 回到默认。
+  let hostBinding = hostHolds ? wanted : null
+  let released = false
+  const service = {
+    config: {
+      // 服务层 `publish` → `registry.configure(snapshot)`：发布快照跟着持久层走。
+      getSnapshot: () => ({ status: 'ready', revision: published, sequence }),
+      subscribe: () => () => {},
+    },
+    edit: async (edit, revision) => {
+      record.edits.push({ id: edit.id, type: edit.type, revision, binding: edit.binding })
+      const remaining = left.get(edit.id) ?? staleTimes
+      if (remaining > 0) {
+        // 就在「读到 revision」与「拿去写盘」之间，别的插件注册命令把 revision 换掉了。
+        left.set(edit.id, remaining - 1)
+        publish()
+        return { status: 'stale', snapshot: { revision: published, sequence } }
+      }
+      if (revision !== published) return { status: 'stale', snapshot: { revision: published, sequence } }
+      if (edit.id === 'session.search') {
+        hostBinding = edit.type === 'reset' ? wanted : edit.binding
+        released = edit.binding === null
+        publish()
+        return { status: 'saved', snapshot: { revision: published, sequence } }
+      }
+      if (released && failAfterRelease) {
+        publish()
+        return { status: 'write-failed', snapshot: { revision: published, sequence } }
+      }
+      // web 运行时：宿主 `bindingIssue()` 对浏览器保留键回 unsupported-browser，
+      // 和「别人占着」是两件事，不能混为一谈。
+      if (webRefusal) {
+        return { status: 'conflict', issue: 'unsupported-browser', conflicts: [], snapshot: { revision: published, sequence } }
+      }
+      // ★ 宿主 protocol 的 `displaced` 分支：谁想把别人还占着的默认键位抢走，直接 conflict。
+      if (hostBinding !== null) {
+        return { status: 'conflict', conflicts: ['session.search'], snapshot: { revision: published, sequence } }
+      }
+      publish()
+      return { status: 'saved', snapshot: { revision: published, sequence } }
+    },
+  }
+  return { service, record }
+}
+
+test('用户的 ⌘K 已经不在宿主手里：只投一次，不许乱动别人的键位', async () => {
+  const exported = loadBundle()
+  globalThis.localStorage = undefined
+  const { service, record } = createChurningShortcuts({ staleTimes: 0, hostHolds: false })
+  try {
+    const ok = await exported.applyBinding(service, { timeoutMs: 1000 })
+    assert.equal(ok, true)
+    assert.deepEqual(record.edits.map((row) => row.id), [exported.COMMAND_ID],
+      '没有冲突时不该去动 session.search（否则会抹掉用户自己的设置）')
+  } finally {
+    delete globalThis.localStorage
+  }
+})
+
+test('宿主占着 ⌘K 时：先让它松手再占位（0.3.0-rc.1 的顺序）', async () => {
+  const exported = loadBundle()
+  globalThis.localStorage = undefined
+  const { service, record } = createChurningShortcuts({ staleTimes: 0, hostHolds: true })
+  try {
+    const ok = await exported.applyBinding(service, { timeoutMs: 1000 })
+    assert.equal(ok, true, '让开之后必须真的拿到键位')
+    assert.deepEqual(record.edits.map((row) => row.id),
+      [exported.COMMAND_ID, 'session.search', exported.COMMAND_ID],
+      '必须「先试 → 被拒 → 让它松手 → 再占」，顺序反了必被 conflict')
+    assert.equal(record.edits[1].binding, null, '让开就是显式设成 null')
+    assert.deepEqual(record.edits[2].binding, exported.WANTED_BINDING)
+  } finally {
+    delete globalThis.localStorage
+  }
+})
+
+test('松手之后仍然抢不到：必须 reset 回滚，不能白丢 ⌘K', async () => {
+  const exported = loadBundle()
+  globalThis.localStorage = undefined
+  const { service, record } = createChurningShortcuts({ staleTimes: 0, hostHolds: true, failAfterRelease: true })
+  try {
+    const ok = await exported.applyBinding(service, { timeoutMs: 1000 })
+    assert.equal(ok, false, '抢不到就如实返回 false')
+    const last = record.edits[record.edits.length - 1]
+    assert.equal(last.id, 'session.search', '最后一步必须把宿主那条还回去')
+    assert.equal(last.type, 'reset', '用 reset 回到默认，而不是猜一个键位写回去')
+  } finally {
+    delete globalThis.localStorage
+  }
+})
+
+test('web 运行时宿主禁了 ⌘K（unsupported-browser）：只说明一次，不去动宿主键位', async () => {
+  const exported = loadBundle()
+  globalThis.localStorage = undefined
+  const { service, record } = createChurningShortcuts({ staleTimes: 0, webRefusal: true })
+  try {
+    const ok = await exported.applyBinding(service, { timeoutMs: 1000 })
+    assert.equal(ok, false)
+    assert.deepEqual(record.edits.map((row) => row.id), [exported.COMMAND_ID],
+      '宿主策略拒绝时不该再去清 session.search（那会白丢宿主的搜索键）')
+  } finally {
+    delete globalThis.localStorage
+  }
+})
+
+test('启动期 revision 被 register→syncDefinitions 换掉：重读之后仍然抢到 ⌘K', async () => {
+  const exported = loadBundle()
+  globalThis.localStorage = undefined
+  const { service, record } = createChurningShortcuts({ staleTimes: 2, hostHolds: false })
+  const maxAttempts = exported.MAX_EDIT_ATTEMPTS ?? 6
+  try {
+    const ok = await exported.applyBinding(service, { timeoutMs: 1000 })
+    assert.equal(ok, true, 'revision 被别人换掉之后，靠重读发布快照仍应拿到键位')
+    assert.equal(record.edits.length, 3, '被拒 2 次 ⇒ 一共投 3 次')
+    assert.equal(new Set(record.edits.map((row) => row.revision)).size, 3,
+      '每次重投都必须换用新的 revision，不能拿旧的硬撞')
+    assert.ok(record.edits.length <= maxAttempts, '重投必须有界')
+  } finally {
+    delete globalThis.localStorage
+  }
+})
+
+test('反向对照：世界一直不让步时必须如实失败（不能装作抢到）', async () => {
+  const exported = loadBundle()
+  globalThis.localStorage = undefined
+  const maxAttempts = exported.MAX_EDIT_ATTEMPTS ?? 6
+  let sequence = 0
+  let published = 'rev-x'
+  const edits = []
+  const hostile = {
+    config: { getSnapshot: () => ({ status: 'ready', revision: published, sequence }), subscribe: () => () => {} },
+    // 每次投递前都有人抢先改一次：我们永远不会赢。
+    edit: async (edit, revision) => {
+      edits.push(revision)
+      sequence += 1
+      published = `rev-y${sequence}`
+      return { status: 'stale', snapshot: { revision: published, sequence } }
+    },
+  }
+  try {
+    const ok = await exported.applyBinding(hostile, { timeoutMs: 300 })
+    assert.equal(ok, false, '抢不到就必须返回 false，不许谎报成功')
+    assert.equal(edits.length, maxAttempts, '必须有界退出，重投次数等于上限')
+  } finally {
+    delete globalThis.localStorage
+  }
+})
+
+test('世界没动（revision 没前进）时不再重投同一个值', async () => {
+  const exported = loadBundle()
+  globalThis.localStorage = undefined
+  const edits = []
+  const stuck = {
+    config: { getSnapshot: () => ({ status: 'ready', revision: 'rev-1', sequence: 1 }), subscribe: () => () => {} },
+    // 防御性判据：回的还是我们刚投的那个 revision ⇒ 再投一次毫无意义。
+    edit: async (edit, revision) => {
+      edits.push(revision)
+      return { status: 'stale', snapshot: { revision } }
+    },
+  }
+  try {
+    const ok = await exported.applyBinding(stuck, { timeoutMs: 300 })
+    assert.equal(ok, false)
+    assert.equal(edits.length, 1, 'revision 没变就不该重投')
   } finally {
     delete globalThis.localStorage
   }
