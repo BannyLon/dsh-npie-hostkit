@@ -40,9 +40,6 @@
   ],
   "dsh": {
     "compat": ">=0.2.2-rc.3 <0.3.0",
-    "engines": {
-      "dsh": ">=0.2.2-rc.3 <0.3.0"
-    },
     "bundle": {
       "patch": "./cordis.patch.yml"
     },
@@ -64,5 +61,8 @@
     "probe": "node test/bubble-probe.mjs && node test/paste-probe.mjs",
     "probe:fold": "node test/bubble-probe.mjs",
     "probe:paste": "node test/paste-probe.mjs"
+  },
+  "engines": {
+    "dsh": ">=0.2.3-alpha.4"
   }
 }
