@@ -65,7 +65,11 @@ const output = `/**
  */
 window.__ModuleLoader__.load({
   id: "${PKG}",
-  factory: () => {
+  // ★ 形参 \`require\` 必须收：dsh 0.3.0 起宿主不再把 React 挂到全局
+  // （rc.1 实测 \`window.React\` = undefined，页面只剩 \`__ModuleLoader__\`），
+  // 模块工厂的 \`require('react')\` 才是宿主预映射的那一份 React。旧外壳写成
+  // \`factory: () =>\`，源里再读全局 React ⇒ 粘贴转文件整块静默失效。
+  factory: (require) => {
     var module = { exports: {} };
     var exports = module.exports;
     Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });

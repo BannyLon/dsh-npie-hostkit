@@ -1,12 +1,16 @@
 /**
  * dsh-npie-fold — 浏览器半区（由 build.mjs 生成，不要手改）。
- * source-sha1: 7ff12de0b64d41b5d6c8f25ed12e6b04df6eac99
+ * source-sha1: 67b81d16943ea29f17a9ea53c155479abc892502
  *
  * 改行为请改 src/client.js，然后 node build.mjs。
  */
 window.__ModuleLoader__.load({
   id: "dsh-npie-fold",
-  factory: () => {
+  // ★ 形参 `require` 必须收：dsh 0.3.0 起宿主不再把 React 挂到全局
+  // （rc.1 实测 `window.React` = undefined，页面只剩 `__ModuleLoader__`），
+  // 模块工厂的 `require('react')` 才是宿主预映射的那一份 React。旧外壳写成
+  // `factory: () =>`，源里再读全局 React ⇒ 粘贴转文件整块静默失效。
+  factory: (require) => {
     var module = { exports: {} };
     var exports = module.exports;
     Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
@@ -59,6 +63,20 @@ const FOLD_ATTR = 'data-npie-fold'
 const OPEN_ATTR = 'data-npie-open'
 const TOGGLE_ATTR = 'data-npie-fold-toggle'
 const TOGGLE_CLASS = 'npie-fold-toggle'
+
+/**
+ * 本客户端入口要用到的 cordis 服务。
+ *
+ * ★ 必须声明 `slots`：cordis 4.2 的 Context 代理对**未声明**的服务属性直接抛
+ * `cannot get property "slots" without inject`（0.3.0-rc.1 实测，整条客户端
+ * 入口因此 failed）。以前没暴露是因为 `createSessionMarker()` 先返回 null，
+ * `!marker || !ctx.slots` 短路掉了这次属性访问 —— 属于「修好 React 才露头」的
+ * 潜伏缺陷。
+ *
+ * `sessions` / `conversation` / `locale` 故意**不**声明：它们都走
+ * `ctx.get(name)` 机会性读取（缺了只降级，不该让整条 fiber pending）。
+ */
+const inject = ['slots']
 
 /**
  * 折叠后保留的高度。
@@ -775,12 +793,28 @@ function resolveSessionInput(ctx, sessionId) {
 /**
  * 取宿主的 React。
  *
- * 宿主把 React 放在全局作用域（主题插件同样直接读 `React`），但有的加载路径下它
- * 只挂在 `window` 上 —— 两条都试，都没有就放弃接管（折叠不受影响）。
+ * 三条来源，按宿主版本的可靠度排：
+ *  1. 模块工厂的 `require('react')` —— dsh 0.3.0 起**只有这条可用**：rc.1 实测
+ *     `window.React` 是 undefined，页面全局只剩 `__ModuleLoader__`，宿主改成
+ *     让插件从模块工厂拿预映射的 React（同 profile 的 hub/reader 都是这么取）。
+ *     旧外壳 `factory: () =>` 拿不到 require，源里又只读全局 ⇒ 标记组件恒 null，
+ *     「长文本粘贴转文件」整块静默失效（折叠本身不受影响，所以没人报错）。
+ *  2. 全局 `React`（0.2.x 的宿主挂过它）。
+ *  3. `window.React`。
+ *
+ * 都没有就放弃接管（折叠不受影响）。
  *
  * @returns React 命名空间，或 null。
  */
 function resolveReact() {
+  try {
+    /* eslint-disable-next-line no-undef -- 模块工厂形参；在其它加载路径下不存在 */
+    if (typeof require === 'function') {
+      /* eslint-disable-next-line no-undef */
+      const viaModule = require('react')
+      if (viaModule && typeof viaModule.createElement === 'function') return viaModule
+    }
+  } catch (_) { /* 没有 require，或宿主没预映射 react */ }
   try {
     if (typeof React !== 'undefined' && React && typeof React.createElement === 'function') return React
   } catch (_) { /* 未声明 */ }
@@ -1816,7 +1850,7 @@ function apply(ctx) {
 /** 供宿主半区与判据读取的版本标记，改行为时一并改它。 */
 const FOLD_BEHAVIOR_VERSION = 5
 
-    Object.assign(exports, { PKG, FOLD_MIN_CHARS, FOLD_MAX_HEIGHT, FOLD_VIEWPORT_RATIO, FOLD_MIN_HEIGHT, FOLD_TOLERANCE, BUBBLE_SELECTOR, FOLD_ATTR, OPEN_ATTR, TOGGLE_ATTR, TOGGLE_CLASS, foldLimit, shouldFold, formatChars, toggleLabel, bubbleFingerprint, createOpenMemory, isChineseLang, localeActive, detectChineseUi, PASTE_MIN_CHARS, PASTE_MIN_LINES, PASTE_API, SESSION_ATTR, COMPOSER_SELECTOR, MARKER_SLOT, MARKER_SLOT_FALLBACK, countLines, shouldStorePaste, formatMention, pasteChipName, createPastedFile, attachPastedText, pasteLabel, QUOTE_SELECTOR, QUOTE_BODY_MAX, PREVIEW_CLASS, PREVIEW_WIDTH, HOVER_SUPPRESS_CLASS, HOVER_OPEN_DELAY, HOVER_CLOSE_DELAY, flattenText, quoteBody, pasteQuoteSummary, insertQuoteChip, parseQuoteBlocks, expandableQuoteBlock, rememberCardSession, cardSessionOf, rememberPastedText, pastedTextAt, composerCardOf, sessionIdFromFiber, replayPaste, storePaste, insertFileMention, resolveSessionFaces, resolveSessionInput, resolveReact, createSessionMarker, installPasteIntake, readDraftOf, installQuotePreview, CSS, apply, FOLD_BEHAVIOR_VERSION });
+    Object.assign(exports, { PKG, FOLD_MIN_CHARS, FOLD_MAX_HEIGHT, FOLD_VIEWPORT_RATIO, FOLD_MIN_HEIGHT, FOLD_TOLERANCE, BUBBLE_SELECTOR, FOLD_ATTR, OPEN_ATTR, TOGGLE_ATTR, TOGGLE_CLASS, inject, foldLimit, shouldFold, formatChars, toggleLabel, bubbleFingerprint, createOpenMemory, isChineseLang, localeActive, detectChineseUi, PASTE_MIN_CHARS, PASTE_MIN_LINES, PASTE_API, SESSION_ATTR, COMPOSER_SELECTOR, MARKER_SLOT, MARKER_SLOT_FALLBACK, countLines, shouldStorePaste, formatMention, pasteChipName, createPastedFile, attachPastedText, pasteLabel, QUOTE_SELECTOR, QUOTE_BODY_MAX, PREVIEW_CLASS, PREVIEW_WIDTH, HOVER_SUPPRESS_CLASS, HOVER_OPEN_DELAY, HOVER_CLOSE_DELAY, flattenText, quoteBody, pasteQuoteSummary, insertQuoteChip, parseQuoteBlocks, expandableQuoteBlock, rememberCardSession, cardSessionOf, rememberPastedText, pastedTextAt, composerCardOf, sessionIdFromFiber, replayPaste, storePaste, insertFileMention, resolveSessionFaces, resolveSessionInput, resolveReact, createSessionMarker, installPasteIntake, readDraftOf, installQuotePreview, CSS, apply, FOLD_BEHAVIOR_VERSION });
 
     return module.exports;
   }

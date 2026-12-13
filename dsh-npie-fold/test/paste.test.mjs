@@ -576,7 +576,8 @@ test('悬停预览的两个类名与延迟：CSS / DOM / 判据同一口径', ()
   assert.ok(!/^\s*\[data-quote-popover\]\s*\{/mu.test(CSS), '不许全局隐藏宿主的引用气泡')
 })
 
-test('预览卡尺寸：固定窄宽 + 低高度上限，不再跟着输入框拉满', () => {
+test('预览卡尺寸：固定宽度 + 低高度上限，不再跟着输入框拉满', () => {
+  // 2026-12-09 用户要求放宽一档：上限随需求调整，但仍需留出视口边距。
   assert.ok(PREVIEW_WIDTH >= 260 && PREVIEW_WIDTH <= 420, `宽度上限不合理: ${PREVIEW_WIDTH}`)
   assert.ok(CSS.includes('max-height: min(44vh, 320px)'), '高度上限没落到样式表里')
   // 反向对照：旧的超大高度上限不能还留在样式里（改样式时最容易漏改一处）。
