@@ -35,7 +35,7 @@ test('peerDependencies 不得出现 @deepseek-ai/dsh-*（内核重编号包）',
     violations,
     [],
     `peerDependencies 里出现了内核包 ${JSON.stringify(violations)}；`
-    + '内核一升级就会被兼容性闸门判「不兼容」，请改用自带的 devDependencies 副本 + dsh.engines.dsh 宽松范围。',
+    + '内核一升级就会被兼容性闸门判「不兼容」，请改用自带的 devDependencies 副本 + 顶层 engines.dsh 宽松范围。',
   )
 })
 
@@ -45,12 +45,16 @@ test('dependencies 也不得写死内核包版本', () => {
   assert.deepEqual(deps.filter(isCorePackage), [], `dependencies 里出现了内核包 ${JSON.stringify(deps)}`)
 })
 
-test('dsh.engines.dsh 必须是宽松范围，不得精确到某个内核版本', () => {
-  const range = manifest.dsh?.engines?.dsh
-  assert.equal(typeof range, 'string', 'package.json 必须声明 dsh.engines.dsh')
+test('顶层 engines.dsh 必须是宽松范围，不得精确到某个内核版本', () => {
+  // 2026-12-13 修正：闸门只读**顶层** engines.dsh（unmetRequirements）。
+  // 之前写在 dsh.engines.dsh 里宿主从不读取，等于声明无效、闸门形同虚设。
+  const range = manifest.engines?.dsh
+  assert.equal(typeof range, 'string', 'package.json 必须在顶层 engines.dsh 声明内核范围')
   // 精确版本（如 0.2.3-alpha.4）会把插件钉死在一个内核上，升级即被闸门拒载。
-  assert.ok(!EXACT_VERSION.test(range), `dsh.engines.dsh 不得是精确版本，实际是 ${range}`)
-  assert.ok(range.includes('>='), `dsh.engines.dsh 应为下限式宽松范围，实际是 ${range}`)
+  assert.ok(!EXACT_VERSION.test(range), `engines.dsh 不得是精确版本，实际是 ${range}`)
+  assert.ok(range.includes('>='), `engines.dsh 应为下限式宽松范围，实际是 ${range}`)
+  // 嵌套位置不再使用，防止有人又写回去（写了也不生效，只会误导读者）。
+  assert.equal(manifest.dsh?.engines?.dsh, undefined, 'dsh.engines.dsh 已废弃，请只写顶层 engines.dsh')
 })
 
 test('bundle 与 client 声明保持可用（被拒载事故不得复现）', () => {
