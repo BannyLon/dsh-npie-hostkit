@@ -3,7 +3,8 @@
 # 作为 bundle 层叠加在宿主自带 bundle 之后，覆盖其默认值。设置页只改 row 的
 # config，不改 disabled 标志，所以应用内任何开关都无法把这些 row 重新打开。
 #
-# 基线：DeepSeek Harness 0.2.3-alpha.4（dsh-base + dsh-web-app 两个 bundle）。
+# 基线：DeepSeek Harness 0.4.0-alpha.1（桌面端 app.asar 的 dsh-base + dsh-web-app 两个 bundle；
+# 7 条 GUARDED_ROWS 均存在，后续 bundle 与 profile 覆盖层没有重新启用它们）。
 # 升级 DSH 后请跑 `npm test`：test/audit.test.mjs 会比对本文件与 audit.js
 # 的 GUARDED_ROWS，两边不一致就红。
 #

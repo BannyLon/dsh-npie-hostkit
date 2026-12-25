@@ -9,7 +9,7 @@
 中文 · [English](README.en.md)
 
 [![license](https://img.shields.io/badge/license-MIT-6d3bf5.svg)](./LICENSE)
-[![dsh](https://img.shields.io/badge/dsh-0.3.0--rc.1-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
+[![dsh](https://img.shields.io/badge/dsh-0.4.0--alpha.1-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
 [![tests](https://img.shields.io/badge/tests-passing-brightgreen.svg)](./test)
 
 </div>
@@ -251,6 +251,11 @@ npm run check
 - 图标、本地化、manifest 的升级护栏
 
 ---
+
+## 版本与适配
+
+- **支持范围**：顶层 `engines.dsh` 声明为 `>=0.2.3-alpha.4`；桌面端 0.4.0-alpha.1 的兼容闸门以 `includePrerelease: true` 判定 semver，落在区间内。
+- **0.4.0-alpha.1 适配**：已对照桌面端 `app.asar` 核对 `agent/pre-step` 与 `llm/stream` 仍为可拦截的 waterfall，`EMPTY_RESPONSE` 仍在 `DEFAULT_RETRYABLE_CODES`；全量测试 52 项通过。插件本身不监听已被 `agent/request-finish` 取代的 `agent/request-error`。
 
 ## 来源
 

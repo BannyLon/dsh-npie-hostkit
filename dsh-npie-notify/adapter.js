@@ -209,21 +209,22 @@ function apply(ctx, config) {
     }, 'dsh-npie-notify: 会话状态订阅')
   }
 
-  // ── 主通道：uiSession.sessionStatus ──────────────────────────────────────
+  // ── 主通道：uiSession:sessionStatus ──────────────────────────────────────
   // 这一个源同时给出 `running` 与 `pendingInteraction`，而且它内部已经做过去重
   // （`sameSessionStatus`）。**必须**用它：`api-session/status` 只覆盖 running，
   // 而 DSH 弹出问题/审批卡片时回合并不会结束（running 一直是 true），
   // 于是「它在等你」这件事在 api-session/status 上完全没有信号。
   var uiSessionSeen = false
   try {
-    // `sessionStatus` 从 dsh 0.2.3 起是独立的 Cordis 服务 `uiSession.sessionStatus`。
+    // `sessionStatus` 是独立的 Cordis 服务，服务键从 dsh 0.4.0 起为
+    // `uiSession:sessionStatus`（属性访问仍是 `ctx.uiSession.sessionStatus`）。
     // 读它必须在 inject 里声明**全名**：只声明 `uiSession` 时，createTraceable 会抛
-    // `cannot get property "uiSession.sessionStatus" without inject`，旧版正是在这里
+    // `cannot get property "uiSession:sessionStatus" without inject`，旧版正是在这里
     // 静默早退，pending 通道一次都没订阅过（回合结束那条兜底通道不受影响）。
-    ctx.inject(['uiSession', 'uiSession.sessionStatus'], function (uiCtx) {
+    ctx.inject(['uiSession', 'uiSession:sessionStatus'], function (uiCtx) {
       uiSessionSeen = true
       try {
-        var status = uiCtx['uiSession.sessionStatus']
+        var status = uiCtx['uiSession:sessionStatus']
         if (!status || typeof status.subscribe !== 'function' || typeof status.getSnapshot !== 'function') {
           beacon('ui-session-shape', {
             keys: uiCtx.uiSession ? Object.keys(uiCtx.uiSession).slice(0, 24) : null,

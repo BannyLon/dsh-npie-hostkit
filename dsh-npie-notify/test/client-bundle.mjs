@@ -106,9 +106,9 @@ function loadBundle(options = {}) {
 }
 
 /**
- * `uiSession.sessionStatus` 的替身：一个 Map + 订阅者。
+ * `uiSession:sessionStatus` 的替身：一个 Map + 订阅者。
  *
- * 形状照抄 `@deepseek-ai/dsh-client-ui-session` 的 `sessionStatus`：
+ * 形状照抄 `@deepseek-ai/dsh-client-ui-session-status` 的 `uiSession:sessionStatus`：
  * `{ getSnapshot(): Map<sessionId, {running, pendingInteraction}>, subscribe(fn) }`。
  */
 function makeUiSession() {
@@ -149,22 +149,23 @@ function makeClientCtx({ sessions, uiSession } = {}) {
       fn()
     },
     inject: (names, callback) => {
-      if (!names.includes('uiSession') || uiSession === undefined) return
-      // 按 Cordis 的真实语义收紧：子服务 `uiSession.sessionStatus` 是一个独立服务，
+      // 与 Cordis 4.2.2-alpha.3 一致：关联服务键以 `:` 为准，旧点分写法仍静默归一化。
+      const normalized = names.map((name) => name.replaceAll('.', ':'))
+      if (!normalized.includes('uiSession') || uiSession === undefined) return
+      // 按 Cordis 的真实语义收紧：子服务 `uiSession:sessionStatus` 是一个独立服务，
       // 只在 inject 里声明了全名的上下文才能读；旧桩直接把整个对象交出去，
       // 于是「只 inject uiSession」这个真机必挂的写法在测试里全绿（假阴性）。
-      const hasStatus = names.includes('uiSession.sessionStatus')
+      const hasStatus = normalized.includes('uiSession:sessionStatus')
       const scopedUiSession = new Proxy(uiSession, {
         get(target, prop) {
-          if (prop === 'sessionStatus') {
-            if (!hasStatus) throw new Error('cannot get property "uiSession.sessionStatus" without inject')
-            return Reflect.get(target, prop)
+          if (prop === 'sessionStatus' && !hasStatus) {
+            throw new Error('cannot get property "uiSession:sessionStatus" without inject')
           }
           return Reflect.get(target, prop)
         },
       })
       const scoped = { uiSession: scopedUiSession, effect: (fn) => fn() }
-      if (hasStatus) scoped['uiSession.sessionStatus'] = uiSession.sessionStatus
+      if (hasStatus) scoped['uiSession:sessionStatus'] = uiSession.sessionStatus
       callback(scoped)
     },
   }
@@ -491,8 +492,8 @@ test('uiSession 形状漂移时留下证据，并保住 running 那条兜底通�
 test('反向对照：inject 退回只声明 uiSession 就不弹（防线不是恒真式）', async () => {
   const source = readFileSync(join(ROOT, 'client.js'), 'utf8')
   const broken = source
-    .replace("ctx.inject(['uiSession', 'uiSession.sessionStatus'], function (uiCtx) {", "ctx.inject(['uiSession'], function (uiCtx) {")
-    .replace("var status = uiCtx['uiSession.sessionStatus']", "var status = uiCtx.uiSession && uiCtx.uiSession.sessionStatus")
+    .replace("ctx.inject(['uiSession', 'uiSession:sessionStatus'], function (uiCtx) {", "ctx.inject(['uiSession'], function (uiCtx) {")
+    .replace("var status = uiCtx['uiSession:sessionStatus']", "var status = uiCtx.uiSession && uiCtx.uiSession.sessionStatus")
   assert.notEqual(broken, source, '反向对照必须真的把修法改回坏写法')
 
   const ui = makeUiSession()

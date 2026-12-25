@@ -407,7 +407,8 @@ test('LLM 自报置信度被压在合理区间', () => {
 test('提示词里带上了真实能力差异，并限制可选模式', () => {
   const matrix = buildMatrix(presets)
   const prompt = buildLlmPrompt('随便写点什么', matrix)
-  assert.match(prompt.system, /workflow/, '必须把差异喂给模型')
+  assert.match(prompt.system, /按当前版本真实能力表判断差异/, '必须把差异喂给模型')
+  assert.match(prompt.system, /工作流编排/, '差异行必须由矩阵现算，不能写死旧能力名')
   assert.match(prompt.system, /cordis/)
   assert.match(prompt.system, /新任务默认是 ptc/)
   // 示例值不许写成某个具体结论：那是锚，模型会原样回抄，于是该换也不换。
@@ -623,7 +624,7 @@ test('真渲染：空白会话出一键应用按钮，已开始会话只给说�
     if (options.noReflectFallback) {
       // 反向对照：摘掉 presetsApi 的 reflect 软取，proxy 场景必须翻红。
       const broken = source.replace(
-        /const soft = reflect && typeof reflect\.get === 'function'\s*\?\s*reflect\.get\('remote\.agentPresets', false\)\s*:\s*null/,
+        /const soft = reflect && typeof reflect\.get === 'function'\s*\?\s*reflect\.get\('remote:agentPresets', false\)\s*:\s*null/,
         'const soft = null',
       )
       assert.notEqual(broken, source, 'reflect 软取替换没命中')
@@ -791,7 +792,8 @@ test('真渲染：空白会话出一键应用按钮，已开始会话只给说�
           })
         : { agentPresets: agentPresetsApi },
       reflect: {
-        get: (name, strict) => (name === 'remote.agentPresets' && !strict ? agentPresetsApi : undefined),
+        get: (name, strict) => ((name === 'remote:agentPresets' || name === 'remote.agentPresets') && !strict
+          ? agentPresetsApi : undefined),
       },
     }
     mod.apply(ctx)
@@ -964,7 +966,8 @@ test('真渲染：空白会话出一键应用按钮，已开始会话只给说�
 
   // 两句理由必须真画在结论区；退回旧的短 reason 就得翻红（存在性 ≠ 有效性）。
   const whyTree = await renderWith(true)
-  assert.ok(containsText(whyTree, '依据当前版本内核预设解析出的 13 项差异'), '详实理由必须真画出来')
+  const fixtureDiffCount = buildMatrix(Object.entries(contents).map(([id, content]) => ({ id, content }))).rows.length
+  assert.ok(containsText(whyTree, `依据当前版本内核预设解析出的 ${fixtureDiffCount} 项差异`), '详实理由必须真画出来')
   assert.ok(!containsText(whyTree, '把任务写下来'), '出结论后用法说明必须收起，抵消理由的 5 行高度')
   assert.match(readBuilt(), /verdict \? null : h\('p', \{ className: 'npie-mg-hint' \}/,
     '说明行必须是条件渲染，不能靠 CSS 藏')
@@ -1238,10 +1241,12 @@ test('能力基线真进产物：四列齐全，且差异与当前内核预设�
   assert.ok(baseline.rows.length >= 8, '差异行不能只剩一两行')
   // 外层 key 是能力 id，内层 key 是模式 id —— 写反会静默读到 undefined。
   const cellsOf = Object.fromEntries(baseline.rows.map((r) => [r.id, r.cells]))
-  assert.equal(cellsOf.ptc.ptc, true, 'PTC 独有 execute')
-  assert.equal(cellsOf.cordis.cordis, true, '创造独有改 DSH 本体')
+  assert.equal(cellsOf.cordis.cordis, true, '创造具备改 DSH 本体')
   assert.equal(cellsOf.files.minimal, false, '极简关掉文件读写')
-  assert.equal(cellsOf.workflow.standard, true, '标准独有工作流编排')
+  assert.equal(cellsOf.files.standard, true, '标准具备文件读写')
+  // 0.4.0 起标准也具备 cordis 工具，差异表必须如实反映当前内核，不能沿用旧快照。
+  assert.equal(cellsOf.cordis.standard, true, '0.4.0 标准与创造同时具备改 DSH 本体')
+  assert.equal(cellsOf.workflow, undefined, '0.4.0 已移除 workflow 能力差异')
 
   // 与源文件同源：产物里的基线必须与 src/preset-baseline.json 逐字一致。
   const src = JSON.parse(readText('src/preset-baseline.json')).matrix
@@ -1323,19 +1328,20 @@ test('一键应用：先进入 applying 再检查 remote，结果画在按钮本
 function assertInjectCoverage(source) {
   const match = source.match(/inject:\s*\[([^\]]*)\]/)
   assert.ok(match, '找不到 fiber inject 数组')
+  // 0.4.0 起关联服务键以 `:` 为准，旧 `.` 键由 Cordis 静默归一化。
   const declared = new Set(
-    [...match[1].matchAll(/'([^']+)'|"([^"]+)"/g)].map((m) => m[1] || m[2]),
+    [...match[1].matchAll(/'([^']+)'|"([^"]+)"/g)].map((m) => (m[1] || m[2]).replaceAll('.', ':')),
   )
   const used = new Set(
     [...source.matchAll(/\bremote\.([A-Za-z][A-Za-z0-9_]*)/g)].map((m) => m[1]),
   )
   for (const ns of used) {
     assert.ok(
-      declared.has(`remote.${ns}`),
+      declared.has(`remote:${ns}`),
       `remote.${ns} 被访问却没在 inject 里声明 —— 属性代理会抛 without inject`,
     )
   }
-  assert.ok(declared.has('remote.agentPresets'), '缺少 remote.agentPresets 声明')
+  assert.ok(declared.has('remote:agentPresets'), '缺少 remote:agentPresets 声明')
   return { declared, used }
 }
 
@@ -1348,11 +1354,11 @@ test('fiber inject 覆盖所有 remote.* 访问，预加载包名在内核里真
 
   // 反向对照：把声明摘掉，守卫必须翻红（不是恒真式）。
   const broken = built.replace(
-    "inject: ['slots', 'remote', 'remote.agentPresets']",
+    "inject: ['slots', 'remote', 'remote:agentPresets']",
     "inject: ['slots', 'remote']",
   )
   assert.notEqual(broken, built, 'inject 反向对照替换没命中')
-  assert.throws(() => assertInjectCoverage(broken), /没在 inject 里声明|缺少 remote\.agentPresets/)
+  assert.throws(() => assertInjectCoverage(broken), /没在 inject 里声明|缺少 remote:agentPresets/)
 
   // dsh.client.inject 是**包名**列表：写错名字加载器会静默跳过（graphRows.get 取不到）。
   // 下面是显式白名单，2026-11-15 逐项对照过当前安装 app.asar 的 @deepseek-ai 目录；
@@ -1822,7 +1828,7 @@ test('「我想写一首诗」当场定案默认模式，并给两句可复核�
   assert.equal(verdict.source, 'default')
   const why = whyOf('我想写一首诗', verdict)
   assert.match(why, /没有出现「必须用某个模式独有工具」的信号/)
-  assert.match(why, /13 项差异/)
+  assert.match(why, new RegExp(`${BASELINE_MATRIX.rows.length} 项差异`))
   assert.match(why, /没有任何一项是这个任务所必需的/)
   assert.match(why, /PTC 模式/)
   assert.match(why, /可展开下面的差异表逐项核对/)
@@ -1855,20 +1861,25 @@ test('弱线索不再套用强断言：整理一份 PDF 不叫「要遍历/批�
 })
 
 test('理由里的能力事实一律现算：改坏差异表，理由必须跟着变', () => {
+  const diffCount = BASELINE_MATRIX.rows.length
   const verdict = composeVerdict(recommendByRules('给我写个插件'), null, 'ptc')
-  assert.match(whyOf('给我写个插件', verdict), /只有「创造模式」具备/)
+  const cordisRow = BASELINE_MATRIX.rows.find((r) => r.id === 'cordis')
+  const holders = BASELINE_MATRIX.columns
+    .filter((c) => cordisRow.cells[c.id] === true)
+    .map((c) => c.name)
+  const distribution = `「${holders.join('、')}」具备`
+  assert.match(whyOf('给我写个插件', verdict), new RegExp(distribution))
 
   const allHave = JSON.parse(JSON.stringify(BASELINE_MATRIX))
-  const cordisRow = allHave.rows.find((r) => r.id === 'cordis')
-  for (const c of allHave.columns) cordisRow.cells[c.id] = true
+  for (const c of allHave.columns) allHave.rows.find((r) => r.id === 'cordis').cells[c.id] = true
   const changed = whyOf('给我写个插件', verdict, allHave)
-  assert.ok(!changed.includes('只有「创造模式」具备'), '能力分布变了，理由不能继续写旧事实')
+  assert.ok(!changed.includes(distribution), '能力分布变了，理由不能继续写旧事实')
   assert.match(changed, /全部 4 个模式都具备/, '模式数量来自 columns.length，不写死「四个」')
 
   const fewer = { ...BASELINE_MATRIX, rows: BASELINE_MATRIX.rows.slice(1) }
   const fewerWhy = whyOf('给我写个插件', verdict, fewer)
-  assert.match(fewerWhy, /12 项差异/, '差异项数也必须取自当前表')
-  assert.ok(!fewerWhy.includes('13 项差异'))
+  assert.match(fewerWhy, new RegExp(`${diffCount - 1} 项差异`), '差异项数也必须取自当前表')
+  assert.ok(!fewerWhy.includes(`${diffCount} 项差异`))
 })
 
 test('三种来源都有两句理由，英文界面不混中文', () => {
@@ -1884,14 +1895,14 @@ test('三种来源都有两句理由，英文界面不混中文', () => {
   for (const [name, v] of cases) {
     const zh = whyOf('给我写个插件', v)
     assert.equal((zh.match(/。/g) || []).length, 2, `${name} 必须两句`)
-    assert.match(zh, /13 项差异/, `${name} 必须写明依据来自差异表`)
+    assert.match(zh, new RegExp(`${BASELINE_MATRIX.rows.length} 项差异`), `${name} 必须写明依据来自差异表`)
     const en = whyOf('给我写个插件', v, BASELINE_MATRIX, WHY_EN)
     // 命中词是用户原话，中文输入自然带汉字；要求模板本身是英文即可。
     // 把「整句无汉字」写成硬指标会逼实现把用户原话删掉，反而更不清楚。
     assert.ok(!/依据当前版本内核预设解析出的|这就是选|可展开下面的差异表/.test(en),
       `${name} 英文界面不许混入中文模板句`)
     assert.match(en, /kernel presets/)
-    assert.match(en, /Of the 13 differences/)
+    assert.match(en, new RegExp(`Of the ${BASELINE_MATRIX.rows.length} differences`))
   }
   assert.match(whyOf('给我写个插件', llm), /模型复核/, 'LLM 来源必须标明不是本地规则')
 })

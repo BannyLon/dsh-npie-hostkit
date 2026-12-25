@@ -469,8 +469,9 @@ function makeTranslator(ctx) {
  *
  * 为什么不把能力表放在 Remote 的关键路径上：
  *   ① `ctx.remote.agentPresets` 是**独立的 cordis service**，fiber 的 inject 必须
- *      单独列 `'remote.agentPresets'`（官方 dsh-client-ui-agent-preset 就是这么写的）。
- *      缺这一项时属性代理直接抛 `cannot get property "remote.agentPresets" without inject`，
+ *      单独列 `'remote:agentPresets'`（DSH 0.4.0 起关联服务键改用冒号，官方
+ *      dsh-client-ui-agent-preset 就是这么写的）。
+ *      缺这一项时属性代理直接抛 `cannot get property "remote:agentPresets" without inject`，
  *      `?.` 拦不住抛 —— 0.1.5 之前「切到这个模式」报错、实时校正静默失效都源于此。
  *      它与 `dsh.client.inject` 里的**包名列表**是两层，不是同一件事。
  *   ② 即便声明齐了，unary 调用还要过 gateway carrier；离线时折进 RemoteResult 的
@@ -496,7 +497,7 @@ function presetsApi(ctx) {
   try {
     const reflect = ctx && ctx.reflect
     const soft = reflect && typeof reflect.get === 'function'
-      ? reflect.get('remote.agentPresets', false)
+      ? reflect.get('remote:agentPresets', false)
       : null
     if (usable(soft)) return soft
   } catch {
@@ -1528,10 +1529,10 @@ function ModeGuide(props) {
 }
 
 module.exports = {
-  // 'remote.agentPresets' 是独立的 cordis service，不是 'remote' 的附属属性：
+  // 'remote:agentPresets' 是独立的 cordis service，不是 'remote' 的附属属性：
   // 少这一项时 ctx.remote.agentPresets 会抛 "cannot get property ... without inject"。
-  // 与官方 dsh-client-ui-agent-preset/src/client/index.ts 的 inject 声明对齐。
-  inject: ['slots', 'remote', 'remote.agentPresets'],
+  // 与官方 dsh-client-ui-agent-preset 的 inject 声明对齐（0.4.0 关联服务键用冒号）。
+  inject: ['slots', 'remote', 'remote:agentPresets'],
   // 纯函数挂出来给判据直接验：面板锚定、以及「客户端等待必须长于宿主判定超时」。
   computePopoverPosition,
   modelTimeoutMs,

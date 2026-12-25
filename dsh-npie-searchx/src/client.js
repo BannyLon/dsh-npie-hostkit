@@ -62,7 +62,7 @@ export function apply(ctx) {
         API.error = 'mount failed: ' + String(error && error.message || error)
       })
     })
-    ctx.inject(['remote', `remote.${NS}`], (scope) => {
+    ctx.inject(['remote', `remote:${NS}`], (scope) => {
       const face = scope?.remote?.[NS]
       if (face === undefined) return
       API.ready = true

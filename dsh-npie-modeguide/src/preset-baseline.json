@@ -69,17 +69,6 @@
         }
       },
       {
-        "id": "workflow",
-        "label": "工作流编排",
-        "hint": "多阶段大扇出编排",
-        "cells": {
-          "standard": true,
-          "ptc": false,
-          "minimal": false,
-          "cordis": true
-        }
-      },
-      {
         "id": "plan",
         "label": "计划模式",
         "hint": "先出方案再动手",
@@ -124,33 +113,11 @@
         }
       },
       {
-        "id": "ptc",
-        "label": "execute 代码执行",
-        "hint": "写一段 JS 批量调工具，只回结果",
-        "cells": {
-          "standard": false,
-          "ptc": true,
-          "minimal": false,
-          "cordis": false
-        }
-      },
-      {
-        "id": "office",
-        "label": "Office 文档",
-        "hint": "读写 Word / Excel / PPT",
-        "cells": {
-          "standard": true,
-          "ptc": true,
-          "minimal": false,
-          "cordis": false
-        }
-      },
-      {
         "id": "cordis",
         "label": "改 DSH 本体",
         "hint": "写插件、改预设、加界面",
         "cells": {
-          "standard": false,
+          "standard": true,
           "ptc": false,
           "minimal": false,
           "cordis": true
@@ -162,7 +129,7 @@
         "hint": "装、卸、启停插件",
         "cells": {
           "standard": "conditional",
-          "ptc": false,
+          "ptc": "conditional",
           "minimal": false,
           "cordis": "conditional"
         }

@@ -6,7 +6,7 @@
 
 [![check](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml/badge.svg)](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml)
 [![license](https://img.shields.io/badge/license-MIT-6d3bf5.svg)](../LICENSE)
-[![dsh](https://img.shields.io/badge/dsh-0.3.0--rc.1-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
+[![dsh](https://img.shields.io/badge/dsh-0.4.0--alpha.1-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
 [![suite](https://img.shields.io/badge/part%20of-dsh--npie--hostkit-6d3bf5.svg)](../README.md)
 
 </div>
@@ -23,7 +23,7 @@
 
 - **两个触发条件，缺一不可**：`running` 从 true 变 false 算「回合结束」；`pendingInteraction` 从「没有」变「有」算「在等你操作」。标题=会话名，正文分别是 `已完成 · 用时 3 分 12 秒` 与 `在等你回答` / `在等你确认计划` / `在等你批准操作`。
 - **发的是真正的系统通知**：走渲染层 `new Notification(...)`，因此带 DSH 自己的应用名、图标、点击行为和「请勿打扰」策略；点一下经 `POST /api/npie-notify/focus` 叫回窗口。
-- **「在等你」不靠猜**：`uiSession.sessionStatus`（`@deepseek-ai/dsh-client-ui-session` 的 `{ getSnapshot, subscribe }`，快照是 `Map<sessionId, { running, pendingInteraction, completionUnread }>`）这一个源同时给出 running 与 pendingInteraction，且内部已去重；「回合结束」另有 `api-session/status` 兜底，两条通道同时喂是安全的（状态机幂等）。
+- **「在等你」不靠猜**：`uiSession:sessionStatus`（0.4.0 冒号关联服务键；`@deepseek-ai/dsh-client-ui-session` 的 `{ getSnapshot, subscribe }`，快照是 `Map<sessionId, { running, pendingInteraction, completionUnread }>`）这一个源同时给出 running 与 pendingInteraction，且内部已去重；「回合结束」另有 `api-session/status` 兜底，两条通道同时喂是安全的（状态机幂等）。
 - **该不该弹只有一份判据**：`notify-core.js` 返回 `{ok, reason}`，被哪一道闸挡下都写进日志。
 - **三档开关 + 诊断日志**：`off` / `background` / `always`，逐条 JSON 打点落在 `~/.dsh/npie-notify.log`。
 
@@ -90,10 +90,10 @@ bash <(curl -fsSL https://raw.githubusercontent.com/BannyLon/dsh-npie-hostkit/ma
 
 ## 版本与适配
 
-- **支持范围**：`package.json` 的 `dsh.engines.dsh` 声明为 `>=0.2.0`，0.2.x 全系与 0.3.0-rc.1 都落在内。
-- **实测版本**：已在 DeepSeek Harness **0.3.0-rc.1**（macOS 桌面端）跑通全部测试（44 项全绿）。
-- **0.2.3 关键适配**：从 0.2.3 起「在等你操作」由独立 Cordis 服务 `uiSession.sessionStatus` 提供。本插件用 `ctx.inject(['uiSession', 'uiSession.sessionStatus'], ...)` 拿它，注入不可用时自动退回 `api-session/status` 兜底通道；旧版把 `sessionStatus` 当 `uiSession` 的属性读会抛错，本插件已规避。
-- **路由认证**：0.2.3 起 WebServer 路由默认要求认证。本插件的信任栅栏使用**只有主进程能注入的会话 cookie**（桌面端 `dsh-app://app` 下 `Origin`/`Host` 会被转发层删掉，不能靠比对同源），在 0.2.3-alpha.4 下实测正常；0.3.0-rc.1 上未复核这条（隔离 web 宿主里 `/api/npie-notify/log` 会 403，那里没有桌面端转发层注入的 cookie，属预期噪声，但桌面端的结论仍需真机确认）。
+- **支持范围**：顶层 `engines.dsh` 声明为 `>=0.2.3-alpha.4`；桌面端 0.4.0-alpha.1 的兼容闸门以 `includePrerelease: true` 判定 semver，落在区间内。
+- **0.4.0-alpha.1 适配**：会话状态主通道迁移到 Cordis 冒号关联服务键 `uiSession:sessionStatus`，`api-session/status` 保留兜底；已核对桌面端 `webServer.register` 与 `clientModules` 契约，全量测试 44 项通过。
+- **0.2.3 关键适配**：从 0.2.3 起「在等你操作」由独立 Cordis 服务提供（0.4.0 起键名写作 `uiSession:sessionStatus`）。本插件用 `ctx.inject(['uiSession', 'uiSession:sessionStatus'], ...)` 拿它，注入不可用时自动退回 `api-session/status` 兜底通道；旧版把 `sessionStatus` 当 `uiSession` 的属性读会抛错，本插件已规避。
+- **路由认证**：0.2.3 起 WebServer 路由默认要求认证。本插件的信任栅栏使用**只有主进程能注入的会话 cookie**（桌面端 `dsh-app://app` 下 `Origin`/`Host` 会被转发层删掉，不能靠比对同源），在 0.2.3-alpha.4 下实测正常；0.4.0 桌面端未再抓包复核这条（隔离 web 宿主里 `/api/npie-notify/log` 会 403，那里没有桌面端转发层注入的 cookie，属预期噪声）。
 - **构建产物**：`client.js` 由 `build.mjs` 内联生成，头部带 `source-sha1`；Git 安装拉的是仓库内已提交的产物，不跑构建。
 
 ## 工作方式
@@ -143,7 +143,7 @@ api-session/status (id, running)
 |---|---|
 | `apply` | 浏览器半区装上了。**没有这一行就说明插件没加载**，而不是「加载了没弹」 |
 | `config` / `config-error` | 拿到的生效配置（或为什么没拿到） |
-| `subscribed` / `subscribed-ui-session` | `api-session/status` 与 `uiSession.sessionStatus` 两条订阅 |
+| `subscribed` / `subscribed-ui-session` | `api-session/status` 与 `uiSession:sessionStatus` 两条订阅 |
 | `ui-session-shape` / `ui-session-error` | `uiSession` 形状不对（升级后可能变），附实际字段名 |
 | `graph entries=…` | 宿主侧启动清单里的全部插件 id（由宿主半区写入） |
 | `trace-status` | 收到的每条 `(sessionId, running)` |

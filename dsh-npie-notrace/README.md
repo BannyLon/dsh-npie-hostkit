@@ -6,14 +6,14 @@
 
 [![check](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml/badge.svg)](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml)
 [![license](https://img.shields.io/badge/license-MIT-6d3bf5.svg)](../LICENSE)
-[![dsh](https://img.shields.io/badge/dsh-0.3.0--rc.1-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
+[![dsh](https://img.shields.io/badge/dsh-0.4.0--alpha.1-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
 [![suite](https://img.shields.io/badge/part%20of-dsh--npie--hostkit-6d3bf5.svg)](../README.md)
 
 </div>
 
 ---
 
-关闭 DeepSeek Harness 的会话日志上传、插件清单上报、反馈遥测与桌面埋点，并去掉 DeepSeek API 请求里的身份头和 `dsh_*` 字段；拦截域名可在设置页配置。针对桌面端 profile（`~/.dsh/profiles/desktop`）和 DSH 0.3.0-rc.1 核实的自制插件，只通过 profile 挂载，不改 DSH 源码。
+关闭 DeepSeek Harness 的会话日志上传、插件清单上报、反馈遥测与桌面埋点，并去掉 DeepSeek API 请求里的身份头和 `dsh_*` 字段；拦截域名可在设置页配置。针对桌面端 profile（`~/.dsh/profiles/desktop`）和 DSH 0.4.0-alpha.1 核实的自制插件，只通过 profile 挂载，不改 DSH 源码。
 
 [← 返回 dsh-npie-hostkit](../README.md)
 
@@ -108,8 +108,8 @@ bash <(curl -fsSL https://raw.githubusercontent.com/BannyLon/dsh-npie-hostkit/ma
 
 ## 版本与适配
 
-- **支持范围**：`package.json` 的 `dsh.engines.dsh` 声明为 `>=0.1.2-alpha.2 || >=0.1.5-rc.2 || >=0.1.7-alpha.2`；补丁行在 0.2.3-alpha.4 的 profile 组合树中逐条实测生效。
-- **实测版本**：已在 DeepSeek Harness **0.3.0-rc.1** 上加载并跑通全部测试（37 项全绿）。**注意口径**：0.3.0-rc.1 这轮只验证了「能加载 + 测试全绿」，外发路径没有逐条重验；拦截表仍是对照 0.2.3-alpha.2 源码核实、并在 alpha.4 复核的那一版。
+- **支持范围**：顶层 `engines.dsh` 声明为 `>=0.2.3-alpha.4`；桌面端 0.4.0-alpha.1 的兼容闸门以 `includePrerelease: true` 判定 semver，落在区间内。
+- **0.4.0-alpha.1 适配**：7 条 `GUARDED_ROWS` 在桌面端基线 bundle 的 patch 源中全部存在，且后续 bundle 与 profile 覆盖层没有重新启用它们；全量测试 37 项通过。`audit.js` 启动自检仍会在有效 disabled 状态丢失时按 error / warn 留痕。**注意口径**：这轮是静态组合树核对 + 测试全绿，未对 0.4.0 桌面端重新抓包复核外发路径；拦截表仍是对照 0.2.3-alpha.2 源码核实、并在 alpha.4 复核的那一版。
 - **升级必做**：DSH 每次升级可能导致遥测 row 改名或新增。升级后用 `npm test` 验证清单是否仍对得上（纯函数测试，不用启动 App）；必要时按新版本更新 patch 里的 row id。
 - **纯宿主插件**：没有浏览器客户端，也就没有 `client.js`/构建产物；全部行为在一个 `index.js` 的 patch 覆盖 + fetch guard 里。
 
