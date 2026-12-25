@@ -47,20 +47,30 @@ DeepSeek Harness 把「一切皆插件」做到了极致，但默认体验里仍
 
 ### 环境要求
 
-- DeepSeek Harness **0.4.0-alpha.1**（macOS 桌面端）或兼容版本，且 `dsh` CLI 可用。
-- 七个插件的契约与测试均按桌面端 0.4.0-alpha.1 核对，全量测试通过。
+- **目标版本**：DeepSeek Harness **0.4.0-alpha.1**（macOS 桌面端）。本轮适配以桌面端 `app.asar` 与 `~/.dsh/profiles/desktop` 为依据，不与网页版 / CLI profile 混用。
+- **兼容范围**：七个插件顶层 `engines.dsh` 均为 `>=0.2.3-alpha.4`。桌面端兼容闸门按 `includePrerelease: true` 判定 semver，覆盖 `0.2.3` 之后各版本（含 `0.3.0-rc.1`、`0.4.0-alpha.1`），**无需** exact-version 豁免。
+- **验证口径**：按桌面端 0.4.0-alpha.1 核对宿主契约（7 条遥测 row、10 个客户端注入包、17 个 DOM / 插槽 / 服务 / 钩子锚点、真机 `⌘K` 键位）；全量测试 392 项通过、`modeguide` 卡线评测 133/133、CI 7/7 全绿。未做 GUI 冒烟与外发抓包。
+- 桌面端安装不需要 `dsh` CLI；仅 web / 其它 profile 的 CLI 安装需要。
 
 ### 安装到桌面端（推荐）
 
-桌面端的 profile 由 Electron 应用独占管理，CLI 无法直接安装。请在 DSH 的 **Plugins 面板 → Add plugin** 里填入单个插件的 Git 地址：
+桌面端的 profile 由 Electron 应用独占管理，CLI 无法读写。请在 DSH 的 **Plugins 面板 → Add plugin** 里逐个填入：
 
 ```text
 github:BannyLon/dsh-npie-hostkit#path:/dsh-npie-fold
+github:BannyLon/dsh-npie-hostkit#path:/dsh-npie-guard
+github:BannyLon/dsh-npie-hostkit#path:/dsh-npie-modeguide
+github:BannyLon/dsh-npie-hostkit#path:/dsh-npie-notify
+github:BannyLon/dsh-npie-hostkit#path:/dsh-npie-notrace
+github:BannyLon/dsh-npie-hostkit#path:/dsh-npie-search
+github:BannyLon/dsh-npie-hostkit#path:/dsh-npie-searchx
 ```
 
-把 `dsh-npie-fold` 换成 `dsh-npie-modeguide` / `dsh-npie-notify` / `dsh-npie-guard` / `dsh-npie-notrace` / `dsh-npie-search` / `dsh-npie-searchx` 即可安装其它插件。装完 **完全退出 DSH 再打开**（`Cmd+Q`），浏览器强刷不够。
+装完 **完全退出 DSH 再打开**（`Cmd+Q`），浏览器强刷不够。插件的安装与启用状态请在 **Plugins 面板**查看。
 
 ### 安装到 web / 其它非 desktop profile（CLI）
+
+需要 `dsh` CLI。这些 profile 与桌面端 profile 相互独立；上面的 0.4.0-alpha.1 适配结论仅针对桌面端核对。
 
 ```bash
 # 单个
@@ -87,17 +97,27 @@ bash install-all.sh --local "$PWD" --profile web
 
 ## 版本与适配
 
-每个插件目录的 README 都有独立的「版本与适配」段（中英双语），写明支持的 DSH 版本、实测结果和升级注意事项。本仓库的 CI 对每个插件独立跑测试。
+每个插件目录的 README 都有独立的「版本与适配」段（中英双语），写明支持的 DSH 版本、适配结果与升级注意事项。本仓库的 CI 对每个插件独立跑测试。
 
 **0.4.0-alpha.1（桌面端）适配要点：**
-- Cordis 关联服务键统一迁移到冒号写法（`remote:agentPresets`、`remote:npieSearchX`、`uiSession:sessionStatus`），`ctx.remote.xxx` 属性访问不变；旧点分写法仍被当前内核静默归一化，但新写法与 0.4.0 保持一致。
-- `modeguide` 已从 0.4.0 桌面端预设刷新能力基线：内核移除 `workflow` / `execute` / `office` 差异，标准模式现也具备「改 DSH 本体」；推荐理由与模型提示词均改为按当前矩阵现算，不再写死历史能力分布。
-- 其余五款插件的宿主/浏览器契约（遥测 row、会话检索、DOM 语义锚点、插槽与钩子）经 0.4.0 桌面端逐项核对仍有效。
+
+Cordis 关联服务键统一迁移到冒号写法（`remote:agentPresets`、`remote:npieSearchX`、`uiSession:sessionStatus`），`ctx.remote.xxx` / `ctx.uiSession.sessionStatus` 属性访问方式不变；旧点分写法仍被当前内核静默归一化，但新写法与 0.4.0 保持一致。
+
+| 分类 | 插件 | 说明 |
+| :--- | :--- | :--- |
+| 代码适配 | `modeguide` | 从桌面端预设刷新能力基线（内核移除 `workflow` / `execute` / `office` 差异，标准模式现也具备「改 DSH 本体」）；推荐理由与模型提示词改为按当前矩阵现算，不再写死历史能力分布 |
+| 代码适配 | `notify` | 会话状态主通道迁移到 `uiSession:sessionStatus`，保留 `api-session/status` 兜底 |
+| 代码适配 | `searchx` | 客户端注入键迁移到 `remote:npieSearchX` |
+| 契约核对 | `fold` | DOM 语义锚点与插槽、React 工厂注入路径均有效，无需改代码 |
+| 契约核对 | `guard` | `agent/pre-step` / `llm/stream` 仍为可拦截 waterfall，`EMPTY_RESPONSE` 仍在 `DEFAULT_RETRYABLE_CODES` |
+| 契约核对 | `notrace` | 7 条 `GUARDED_ROWS` 均在基线 bundle 中，后续 bundle 与 profile 覆盖层未重新启用 |
+| 契约核对 | `search` | 服务与插槽、快捷键协议语义不变；真机 `⌘K` 仍归 `npie.searchPanel.open` |
 
 ## 目录结构
 
 ```text
 dsh-npie-hostkit/
+├── .github/workflows/check.yml  # 七插件 CI
 ├── assets/hostkit-logo.svg      # 品牌标识
 ├── dsh-npie-fold/               # 对话流折叠
 ├── dsh-npie-guard/              # 空停守卫
@@ -106,7 +126,7 @@ dsh-npie-hostkit/
 ├── dsh-npie-notrace/            # 关闭遥测
 ├── dsh-npie-search/             # 会话搜索面板
 ├── dsh-npie-searchx/            # 会话搜索服务
-├── install-all.sh               # 一键全装脚本
+├── install-all.sh               # 一键全装脚本（非 desktop profile）
 ├── CONTRIBUTING.md              # 新增插件时要同步的位置
 ├── LICENSE                      # MIT
 └── README.md                    # 本文件
@@ -126,8 +146,11 @@ dsh-npie-hostkit/
 **Q：`notrace` 会改 DSH 源码吗？**
 不会。它向 profile 叠加 patch 把遥测相关 row 设为 `disabled`，并在宿主进程包一层 fetch guard。DSH 升级后跑一次 `npm test` 可验证 row 是否仍对得上。
 
+**Q：0.4.0-alpha.1 需要授予 exact-version 豁免吗？**
+不需要。顶层 `engines.dsh: ">=0.2.3-alpha.4"` 在桌面端兼容闸门（`includePrerelease: true`）下已经满足，不会被判为不兼容。
+
 **Q：装完不生效？**
-桌面端必须 `Cmd+Q` 完全退出再开。若仍不生效，用 `dsh plugin --profile desktop list` 确认插件已装且已启用。
+桌面端必须 `Cmd+Q` 完全退出再开，插件状态请在 **Plugins 面板**查看。CLI 不能读写 desktop profile：`dsh plugin --profile desktop list` 会报 `profile "desktop" is managed exclusively by the Electron application`。
 
 ## 许可
 
