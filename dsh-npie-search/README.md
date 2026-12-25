@@ -6,7 +6,7 @@
 
 [![check](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml/badge.svg)](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml)
 [![license](https://img.shields.io/badge/license-MIT-6d3bf5.svg)](../LICENSE)
-[![dsh](https://img.shields.io/badge/dsh-0.3.0--rc.1-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
+[![dsh](https://img.shields.io/badge/dsh-0.4.0--alpha.1-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
 [![suite](https://img.shields.io/badge/part%20of-dsh--npie--hostkit-6d3bf5.svg)](../README.md)
 
 </div>
@@ -108,7 +108,8 @@ bash <(curl -fsSL https://raw.githubusercontent.com/BannyLon/dsh-npie-hostkit/ma
 ## 版本与适配
 
 - **支持范围**：`package.json` 的 `dsh.engines.dsh` 声明为 `>=0.1.2-alpha.2 || >=0.1.5-rc.2 || >=0.1.7-alpha.2`。
-- **实测版本**：已在 DeepSeek Harness **0.3.0-rc.1**（macOS 桌面端）跑通全部测试（66 项全绿），并在这台机器的真机键位落盘文件上确认 `npie.searchPanel.open` 拿到了 `⌘K`、宿主 `session.search` 为未绑定。
+- **支持范围**：顶层 `engines.dsh` 声明为 `>=0.2.3-alpha.4`；桌面端 0.4.0-alpha.1 的兼容闸门以 `includePrerelease: true` 判定 semver，落在区间内。
+- **0.4.0-alpha.1 适配**：已核对桌面端服务与插槽（`slots`、`locale`、`sessions`、`workspaces`、`uiWorkspace`、`shortcuts`、`shell.overlay`、`sessions.search`）及快捷键协议的 `revision` / `conflict` / `snapshot` 语义；全量测试 66 项通过。真机键位落盘文件确认 `npie.searchPanel.open` 拿到 `⌘K`、宿主 `session.search` 为未绑定。
 - **依赖服务**：全文检索通过配套的宿主侧服务 `dsh-npie-searchx`（Typert Remote）跨会话分页；远端未就绪或失败时自动退回宿主 `sessions.search`，功能不中断。两者建议同装。
 - **构建产物**：`client.js` 由 `build.mjs` 生成，头部带 `source-sha1`；Git 安装拉仓库内已提交的产物，不跑构建。改源码后 `node build.mjs --check` 自检。
 - **已知边界**：窄屏/触屏未做真机验证；面板会缩到 `100vw - 32px`。

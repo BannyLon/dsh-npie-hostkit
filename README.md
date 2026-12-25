@@ -12,7 +12,7 @@
 
 [![check](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml/badge.svg)](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml)
 [![license](https://img.shields.io/badge/license-MIT-6d3bf5.svg)](./LICENSE)
-[![dsh](https://img.shields.io/badge/dsh-0.3.0--rc.1-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
+[![dsh](https://img.shields.io/badge/dsh-0.4.0--alpha.1-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
 [![platform](https://img.shields.io/badge/platform-macOS%20%7C%20Web-6d3bf5.svg)](https://github.com/BannyLon/dsh-npie-hostkit)
 
 </div>
@@ -47,8 +47,8 @@ DeepSeek Harness 把「一切皆插件」做到了极致，但默认体验里仍
 
 ### 环境要求
 
-- DeepSeek Harness **0.3.0-rc.1**（macOS 桌面端）或兼容版本，且 `dsh` CLI 可用。
-- 七个插件均已在 0.3.0-rc.1 实测通过测试。
+- DeepSeek Harness **0.4.0-alpha.1**（macOS 桌面端）或兼容版本，且 `dsh` CLI 可用。
+- 七个插件的契约与测试均按桌面端 0.4.0-alpha.1 核对，全量测试通过。
 
 ### 安装到桌面端（推荐）
 
@@ -88,6 +88,11 @@ bash install-all.sh --local "$PWD" --profile web
 ## 版本与适配
 
 每个插件目录的 README 都有独立的「版本与适配」段（中英双语），写明支持的 DSH 版本、实测结果和升级注意事项。本仓库的 CI 对每个插件独立跑测试。
+
+**0.4.0-alpha.1（桌面端）适配要点：**
+- Cordis 关联服务键统一迁移到冒号写法（`remote:agentPresets`、`remote:npieSearchX`、`uiSession:sessionStatus`），`ctx.remote.xxx` 属性访问不变；旧点分写法仍被当前内核静默归一化，但新写法与 0.4.0 保持一致。
+- `modeguide` 已从 0.4.0 桌面端预设刷新能力基线：内核移除 `workflow` / `execute` / `office` 差异，标准模式现也具备「改 DSH 本体」；推荐理由与模型提示词均改为按当前矩阵现算，不再写死历史能力分布。
+- 其余五款插件的宿主/浏览器契约（遥测 row、会话检索、DOM 语义锚点、插槽与钩子）经 0.4.0 桌面端逐项核对仍有效。
 
 ## 目录结构
 

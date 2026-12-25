@@ -6,7 +6,7 @@
 
 [![check](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml/badge.svg)](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-6d3bf5.svg)](../LICENSE)
-[![dsh](https://img.shields.io/badge/dsh-0.3.0--rc.1-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
+[![dsh](https://img.shields.io/badge/dsh-0.4.0--alpha.1-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
 [![suite](https://img.shields.io/badge/part%20of-dsh--npie--hostkit-6d3bf5.svg)](../README.md)
 
 [English](README.en.md) · 简体中文
@@ -23,8 +23,8 @@
 
 ## 版本与适配
 
-- **支持范围**：`package.json` 的 `dsh.engines.dsh` 声明为 `>=0.1.2-alpha.2 || >=0.1.5-rc.2 || >=0.1.7-alpha.2`，覆盖 0.3.0-rc.1。
-- **实测版本**：已在 DeepSeek Harness **0.3.0-rc.1**（macOS 桌面端）跑通全部测试（122 项全绿），类型体检 0 错。
+- **支持范围**：顶层 `engines.dsh` 声明为 `>=0.2.3-alpha.4`；桌面端 0.4.0-alpha.1 的兼容闸门以 `includePrerelease: true` 判定 semver，落在区间内。
+- **0.4.0-alpha.1 适配**：已从桌面端预设刷新能力基线，Cordis 关联服务键迁移到 `remote:agentPresets`，推荐理由与模型提示词按当前矩阵现算；全量测试 122 项、卡线评测 133 项通过，类型体检 0 错。
 - **能力表来源**：模式对照表从**当前运行版本的内核预设**解析，不用写死的旧表；升级 DSH 后表会自动跟随，无需改插件。
 - **构建产物**：`client.js` 由 `build.mjs` 生成，头部带 `source-sha1`；Git 安装拉仓库内已提交的产物，不跑构建。改源码后 `npm run check` 自检（含产物新鲜度 + 评测）。
 
@@ -346,7 +346,7 @@ npm run eval
 或直接看官方模式下拉。
 
 **能力表不依赖 Remote。** `ctx.remote.agentPresets` 是一个**独立的 cordis service**，
-不是 `remote` 的附属属性：fiber 的 `inject` 必须单独列 `'remote.agentPresets'`
+不是 `remote` 的附属属性：fiber 的 `inject` 必须单独列 `'remote:agentPresets'`（0.4.0 起关联服务键用冒号；属性访问仍是 `ctx.remote.agentPresets`）
 （官方 `dsh-client-ui-agent-preset` 就是这么写的）。少这一项时属性代理直接抛
 `cannot get property "remote.agentPresets" without inject`，`?.` 拦不住抛 ——
 0.1.3 的「预设暂时读不到」与 0.1.5 的「切换失败」其实是同一个根因。
@@ -516,9 +516,9 @@ npm run stats -- --cluster # 错例聚类 + 归因：一类错法 → 该改哪�
   结论就是当前默认时显示「保持当前默认」，点了不发起切换（见上节）。
 - **进行中的任务**：只给建议，不显示应用按钮，并说明模式在创建时就定下了。
 
-**Service 声明**：`module.exports.inject` 为 `['slots', 'remote', 'remote.agentPresets']`；
+**Service 声明**：`module.exports.inject` 为 `['slots', 'remote', 'remote:agentPresets']`（0.4.0 冒号键）；
 `presetsApi()` 是取 Remote 的唯一入口，属性代理抛错时退回
-`ctx.reflect.get('remote.agentPresets', false)` 软取。两处调用共用，不许各写一份。
+`ctx.reflect.get('remote:agentPresets', false)` 软取。两处调用共用，不许各写一份。
 
 点下去之后无论成功失败，**按钮自己会变字**（切换中 → 已切换 / 重试切换），原因同时
 写在按钮的 `title` 与结论区；`select` 有 2.5s 硬超时。宿主不支持切换时会明说，并指出

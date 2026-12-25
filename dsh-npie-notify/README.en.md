@@ -6,7 +6,7 @@
 
 [![check](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml/badge.svg)](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml)
 [![license](https://img.shields.io/badge/license-MIT-6d3bf5.svg)](../LICENSE)
-[![dsh](https://img.shields.io/badge/dsh-0.3.0--rc.1-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
+[![dsh](https://img.shields.io/badge/dsh-0.4.0--alpha.1-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
 [![suite](https://img.shields.io/badge/part%20of-dsh--npie--hostkit-6d3bf5.svg)](../README.md)
 
 </div>
@@ -23,7 +23,7 @@ Turns "the task is done" and "it is waiting for you" into a real system notifica
 
 - **Two triggers, both required**: `running` changing from true to false means "turn finished"; `pendingInteraction` changing from "none" to "present" means "waiting for your input". Title = session name; body is `Completed · Took 3 min 12 sec` and `Waiting for your answer` / `Waiting for you to confirm the plan` / `Waiting for your approval of an operation`, respectively.
 - **It is a real system notification**: it goes through the renderer's `new Notification(...)`, so it carries DSH's own app name, icon, click behavior, and "Do Not Disturb" policy; clicking it requests the window back via `POST /api/npie-notify/focus`.
-- **"Waiting for you" is not guessed**: `uiSession.sessionStatus` (`{ getSnapshot, subscribe }` from `@deepseek-ai/dsh-client-ui-session`; the snapshot is `Map<sessionId, { running, pendingInteraction, completionUnread }>`) gives both running and pendingInteraction from one source and deduplicates internally. "Turn finished" additionally has `api-session/status` as a fallback; feeding both channels at once is safe (the state machine is idempotent).
+- **"Waiting for you" is not guessed**: `uiSession:sessionStatus` (0.4.0 colon association key; `{ getSnapshot, subscribe }` from `@deepseek-ai/dsh-client-ui-session`; the snapshot is `Map<sessionId, { running, pendingInteraction, completionUnread }>`) gives both running and pendingInteraction from one source and deduplicates internally. "Turn finished" additionally has `api-session/status` as a fallback; feeding both channels at once is safe (the state machine is idempotent).
 - **One single criterion for whether to pop up**: `notify-core.js` returns `{ok, reason}`, and exactly which gate blocked it is written to the log.
 - **Three modes + diagnostic log**: `off` / `background` / `always`, with one JSON event per line in `~/.dsh/npie-notify.log`.
 
@@ -90,10 +90,10 @@ After changing the config you **must quit and reopen DeepSeek Harness** (the hos
 
 ## Version and compatibility
 
-- **Supported range**: `package.json` declares `dsh.engines.dsh` as `>=0.2.0`, which covers the entire 0.2.x series and 0.3.0-rc.1.
-- **Tested version**: All tests pass on DeepSeek Harness **0.3.0-rc.1** (macOS desktop) (44 tests all green).
-- **Key adaptation in 0.2.3**: From 0.2.3 on, "pending interaction" is provided by a standalone Cordis service `uiSession.sessionStatus`. This plugin obtains it with `ctx.inject(['uiSession', 'uiSession.sessionStatus'], ...)`; when the injection is unavailable, it automatically falls back to the `api-session/status` channel. Older versions read `sessionStatus` as a property of `uiSession`, which throws an error — this plugin avoids that.
-- **Route authentication**: From 0.2.3 on, WebServer routes require authentication by default. This plugin's trust boundary uses **the session cookie that only the main process can inject** (on the desktop, under `dsh-app://app`, `Origin`/`Host` are removed by the forwarding layer, so you cannot rely on comparing same-origin), and it was measured to work correctly under 0.2.3-alpha.4. Not re-checked on 0.3.0-rc.1: in an isolated web host `/api/npie-notify/log` answers 403 because no desktop forwarding layer injects that cookie — expected noise there, but the desktop verdict still needs a real-machine confirmation.
+- **Supported range**: top-level `engines.dsh` declares `>=0.2.3-alpha.4`; the desktop 0.4.0-alpha.1 compatibility gate evaluates semver with `includePrerelease: true`, so it falls inside the range.
+- **0.4.0-alpha.1 adaptation**: the session-status primary channel migrated to the Cordis colon association key `uiSession:sessionStatus`, with `api-session/status` retained as fallback; desktop `webServer.register` and `clientModules` contracts verified, all 44 tests pass.
+- **Key adaptation in 0.2.3**: From 0.2.3 on, "pending interaction" is provided by a standalone Cordis service (`uiSession:sessionStatus` since 0.4.0). This plugin obtains it with `ctx.inject(['uiSession', 'uiSession:sessionStatus'], ...)`; when the injection is unavailable, it automatically falls back to the `api-session/status` channel. Older versions read `sessionStatus` as a property of `uiSession`, which throws an error — this plugin avoids that.
+- **Route authentication**: From 0.2.3 on, WebServer routes require authentication by default. This plugin's trust boundary uses **the session cookie that only the main process can inject** (on the desktop, under `dsh-app://app`, `Origin`/`Host` are removed by the forwarding layer, so you cannot rely on comparing same-origin), and it was measured to work correctly under 0.2.3-alpha.4. Not re-verified by packet capture on the 0.4.0 desktop: in an isolated web host `/api/npie-notify/log` answers 403 because no desktop forwarding layer injects that cookie — expected noise there.
 - **Build artifact**: `client.js` is generated inline by `build.mjs`, with `source-sha1` in its header; a Git install pulls the artifact already committed in the repository and does not run a build.
 
 ## How it works
@@ -143,7 +143,7 @@ The config has to be fetched manually: the host half opens a `GET /api/npie-noti
 |---|---|
 | `apply` | The browser half was installed. **Without this line, the plugin did not load** — it is not a case of "loaded but did not pop up" |
 | `config` / `config-error` | The effective config obtained (or why it was not obtained) |
-| `subscribed` / `subscribed-ui-session` | The two subscriptions to `api-session/status` and `uiSession.sessionStatus` |
+| `subscribed` / `subscribed-ui-session` | The two subscriptions to `api-session/status` and `uiSession:sessionStatus` |
 | `ui-session-shape` / `ui-session-error` | `uiSession` has an unexpected shape (may change after an upgrade), with the actual field names attached |
 | `graph entries=…` | All plugin ids in the host-side startup manifest (written by the host half) |
 | `trace-status` | Every `(sessionId, running)` received |

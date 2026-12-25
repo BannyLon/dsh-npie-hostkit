@@ -9,7 +9,7 @@
 [中文](README.md) · English
 
 [![license](https://img.shields.io/badge/license-MIT-6d3bf5.svg)](./LICENSE)
-[![dsh](https://img.shields.io/badge/dsh-0.3.0--rc.1-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
+[![dsh](https://img.shields.io/badge/dsh-0.4.0--alpha.1-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
 [![tests](https://img.shields.io/badge/tests-passing-brightgreen.svg)](./test)
 
 </div>
@@ -250,6 +250,11 @@ npm run check
 - icon, locale, and manifest upgrade guards
 
 ---
+
+## Version & Compatibility
+
+- **Supported range**: top-level `engines.dsh` declares `>=0.2.3-alpha.4`; the desktop 0.4.0-alpha.1 compatibility gate evaluates semver with `includePrerelease: true`, so it falls inside the range.
+- **0.4.0-alpha.1 adaptation**: verified against the desktop `app.asar` that `agent/pre-step` and `llm/stream` remain interceptable waterfalls and `EMPTY_RESPONSE` remains in `DEFAULT_RETRYABLE_CODES`; all 52 tests pass. The plugin does not listen to `agent/request-error` (which 0.4.0 replaces with `agent/request-finish`).
 
 ## Source
 

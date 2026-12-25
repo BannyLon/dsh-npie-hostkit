@@ -6,7 +6,7 @@
 
 [![check](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml/badge.svg)](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml)
 [![license](https://img.shields.io/badge/license-MIT-6d3bf5.svg)](../LICENSE)
-[![dsh](https://img.shields.io/badge/dsh-0.3.0--rc.1-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
+[![dsh](https://img.shields.io/badge/dsh-0.4.0--alpha.1-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
 [![suite](https://img.shields.io/badge/part%20of-dsh--npie--hostkit-6d3bf5.svg)](../README.md)
 
 </div>
@@ -67,8 +67,8 @@ A return of `count > 20` means breaking the 20-result limit is effective. The fu
 
 ## Version and compatibility
 
-- **Supported range**: The `dsh.engines.dsh` declaration in `package.json` is a loose range that covers 0.3.0-rc.1.
-- **Tested version**: Loads and passes all tests on DeepSeek Harness **0.3.0-rc.1** (9 tests, all green), exposing the three Remote methods `searchSessions` / `searchEvents` / `readEvent`.
+- **Supported range**: top-level `engines.dsh` declares `>=0.2.3-alpha.4`; the desktop 0.4.0-alpha.1 compatibility gate evaluates semver with `includePrerelease: true`, so it falls inside the range.
+- **0.4.0-alpha.1 adaptation**: the client injection key migrated to `remote:npieSearchX`; host-side `sessionQuery` and `TypertRemoteService` contracts were verified against the desktop build. All 9 tests pass, exposing the three Remote methods `searchSessions` / `searchEvents` / `readEvent`.
 - **0.2.3-alpha.4 compatibility fix**: Earlier versions declared `@deepseek-ai/dsh-typert-protocol` as a version-pinned `peerDependencies`, which DSH's compatibility gate judged as "incompatible". It now uses a plugin-bundled copy (the protocol package's source is byte-identical from alpha.3 to alpha.4, and cross-copy type checks rely on `Symbol.for`), the version declaration is unified under `dsh.engines.dsh`, and an `npm test` version gate guard has been added.
 - **Avoided API removal**: 0.2.3-alpha.1 removed `ctx.sessionQuery.inspectSession`; this plugin only uses `searchSessions` / `searchEvents` / `readEvent` / `listSessions` and does not touch the removed API.
 
