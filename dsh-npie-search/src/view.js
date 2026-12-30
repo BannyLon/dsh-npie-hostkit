@@ -33,6 +33,8 @@ import {
   SEARCH_HISTORY_KEY,
   pushSearchHistory,
   exportResultsMarkdown,
+  cleanEventResult,
+  clipSnippet,
 } from './core.js'
 
 /** 宿主数据订阅的兜底。 */
@@ -883,12 +885,11 @@ export function createSearchPanel(React) {
       setEventSearch({ sessionId, query: q, events: [], total: 0, loading: true, error: null })
       Promise.resolve().then(() => api.searchEvents({ sessionId, query: q, limit: 60 }))
         .then((result) => {
+          // 剔除注入记忆块造成的假命中，并按净化后的可见事件重算「命中 N 处」。
+          // total 的口径是「本次拉取窗口内剔除污点后的命中数」，不再把注入模板算进去。
+          const { events, total } = cleanEventResult(result)
           setEventSearch({
-            sessionId, query: q,
-            events: Array.isArray(result?.items) ? result.items : [],
-            total: Number.isFinite(result?.total) ? result.total
-              : (Array.isArray(result?.items) ? result.items.length : 0),
-            loading: false, error: null,
+            sessionId, query: q, events, total, loading: false, error: null,
           })
         })
         .catch((error) => {
@@ -1104,18 +1105,22 @@ export function createSearchPanel(React) {
                 ? h('div', { className: 'npie-search-event-hint' }, zh ? '搜索事件中…' : 'Searching events…')
                 : eventSearch.error
                   ? h('div', { className: 'npie-search-event-hint' }, eventSearch.error)
-                  : eventSearch.events.length === 0
-                    ? h('div', { className: 'npie-search-event-hint' }, zh ? '没有匹配的事件' : 'No matching events')
-                    : eventSearch.events.map((ev) => h('button', {
-                      type: 'button',
-                      key: ev.seq,
-                      className: 'npie-search-event-row',
-                      onClick: (e) => { e.stopPropagation(); openEvent(item.id, ev.seq) },
-                    },
-                      h('span', { className: 'npie-search-event-seq', key: 'seq' }, '#' + ev.seq),
-                      h('span', { className: 'npie-search-event-type', key: 'type' }, String(ev.type ?? '')),
-                      h('span', { className: 'npie-search-event-text', key: 'txt' }, String(ev.snippet ?? '')),
-                    )),
+                    : eventSearch.events.length === 0
+                      ? h('div', { className: 'npie-search-event-hint' }, zh ? '没有匹配的事件' : 'No matching events')
+                      : eventSearch.events.map((ev) => {
+                        const clipped = clipSnippet(String(ev.snippet ?? ''), eventSearch.query ?? '', 100)
+                        return h('button', {
+                          type: 'button',
+                          key: ev.seq,
+                          className: 'npie-search-event-row',
+                          onClick: (e) => { e.stopPropagation(); openEvent(item.id, ev.seq) },
+                        },
+                          h('span', { className: 'npie-search-event-seq', key: 'seq' }, '#' + ev.seq),
+                          h('span', { className: 'npie-search-event-type', key: 'type' }, String(ev.type ?? '')),
+                          h('span', { className: 'npie-search-event-text', key: 'txt' },
+                            highlight(h, clipped.text, clipped.ranges)),
+                        )
+                      }),
               eventSearch.selected
                 ? h('div', { className: 'npie-search-event-context', key: 'ctx' },
                   zh ? `第 ${eventSearch.selected.target?.seq} 条 · ${eventSearch.selected.target?.type} · 上下文 ${eventSearch.selected.before?.length ?? 0}/${eventSearch.selected.after?.length ?? 0}`

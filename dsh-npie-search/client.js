@@ -1,6 +1,6 @@
 /**
  * dsh-npie-search — 浏览器半区（由 build.mjs 生成，不要手改）。
- * source-sha1: de10c44d43ac010f5c28357e73f4286f7ff7f54b
+ * source-sha1: 17b70a59db8fb8f5fcee3ee9d9f6cb3674ce494d
  *
  * 改行为请改 src/*.js，然后 node build.mjs。
  */
@@ -369,32 +369,155 @@ function matchText(query, text) {
   return { score, ranges: mergeRanges(ranges) }
 }
 
-/* ────────────────────────── 片段截取 ────────────────────────── */
+/* ────────────────────────── 摘要净化与片段截取 ────────────────────────── */
+
+/**
+ * 注入记忆块的固定标记。
+ *
+ * dsh-npie-recall 会在每条 user/message 前拼接 `<npie_facts>…</npie_facts>`，
+ * 里面固定含「[偏好·12-06] … BannyLon/dsh-npie-hostkit …」等持久化事实。
+ * 宿主 0.4.1 的 FTS5 把整条消息（含模板）写进索引且无法区分正文与注入内容，
+ * 于是搜任何在这些事实里出现过的词都会命中大量「用户从没提过」的会话。
+ *
+ * 这个正则只针对**宿主返回的摘要窗口**（不读全文、不额外 IPC）：
+ *   · 实测 `dsh-npie-hostkit` 的 220 条命中摘要：42/42 注入命中为真，178/178 真实命中为假；
+ *   · 全库 127,489 条文档：1,584/1,584 注入块覆盖，33 条（0.026%）真实文档误伤
+ *     —— 均为读取 recall 源码/审查报告时引用了这些字样。
+ * 两种记忆模板都要认：旧版 `[偏好·12-06]`、新版 `[偏好 · 12-06 · m…]` 与
+ * 窗口截到一半的 `_facts count="8">`。代价是用户手贴同格式文本会被一并滤掉。
+ */
+const INJECTED_MEMORY_MARK = /\[(?:偏好|事实|决策)\s*·|_facts\s+count=|NPIE 记忆层/iu
+
+/** 判断一段摘要是否来自注入记忆块（而非用户/助手的真实发言）。 */
+function isInjectedMemory(snippet) {
+  return typeof snippet === 'string' && INJECTED_MEMORY_MARK.test(snippet)
+}
+
+/**
+ * 把宿主检索结果收敛成「会话 id → 真实摘要」。
+ *
+ * 三条约束一次处理完：id 非空、摘要非空、非注入记忆；同一会话只保留第一条有效摘要。
+ * 会话级与事件级共用同一个判定，避免两处口径漂移。
+ * @param {unknown} items - 宿主/远端返回的命中数组。
+ * @param {Map<string, string>} snippets - 待填充的映射。
+ * @returns {Map<string, string>} 同一个映射。
+ */
+function collectSnippets(items, snippets = new Map()) {
+  for (const item of (Array.isArray(items) ? items : [])) {
+    if (item === null || typeof item !== 'object') continue
+    const id = String(item.sessionId ?? '')
+    const snippet = typeof item.snippet === 'string' ? item.snippet : ''
+    if (id === '' || snippet === '' || snippets.has(id) || isInjectedMemory(snippet)) continue
+    snippets.set(id, snippet)
+  }
+  return snippets
+}
+
+/**
+ * 过滤事件级检索里的注入记忆块，并重算对外展示的命中数。
+ * @param {unknown} result - searchEvents 的返回值。
+ * @returns {{ events: Array<object>, total: number }} 净化后的事件与命中数。
+ */
+function cleanEventResult(result) {
+  const events = (Array.isArray(result?.items) ? result.items : [])
+    .filter((ev) => ev !== null && typeof ev === 'object' && !isInjectedMemory(String(ev.snippet ?? '')))
+  return { events, total: events.length }
+}
 
 /**
  * 把长片段裁到命中词附近，避免整行被撑爆。
+ *
+ * 焦点前置到窗口前 1/3（与宿主 makeSnippet 同口径）：结果行是
+ * `nowrap + text-overflow: ellipsis`，首行只显示约 60–70 字；
+ * 旧实现把焦点放在 1/2（第 60 字），关键词恰好被裁在右侧省略号外。
  * @param {string} snippet - 宿主给的摘要原文。
  * @param {string} query - 用户输入。
  * @param {number} maxChars - 最多保留多少字符。
  * @returns {{ text: string, ranges: Array<[number, number]> }} 裁剪后的文本与区间。
  */
+/**
+ * 保长归一化：逐 UTF-16 码元折叠，长度变化的字符（如 `…`→`...`、`㍱`→`hPa`）
+ * 原样保留，保证位置与原文严格一一对应。
+ *
+ * 宿主 FTS 摘要普遍以 `…` 开头，NFKC 会把它拉长 2 个字符，令整串归一化的长度
+ * 与原文不等 —— matchText 因此放弃高亮，clipSnippet 也找不到关键词锚点。
+ */
+function alignedLower(text) {
+  let out = ''
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]
+    if (ch >= '\ud800' && ch <= '\udbff' && i + 1 < text.length
+        && text[i + 1] >= '\udc00' && text[i + 1] <= '\udfff') {
+      out += ch + text[++i]
+      continue
+    }
+    const folded = normalizeText(ch)
+    out += folded.length === 1 ? folded : ch
+  }
+  return out
+}
+
+/** 在保长归一化文本上找查询词的**字面**位置（不做子序列拆分）。 */
+function literalRanges(query, text) {
+  const hay = alignedLower(text)
+  const { phrases, words } = parseSearchQuery(query)
+  const ranges = []
+  for (const term of [...phrases, ...words]) {
+    const needle = alignedLower(term)
+    if (needle === '') continue
+    const at = hay.indexOf(needle)
+    if (at >= 0) ranges.push([at, at + needle.length])
+  }
+  return mergeRanges(ranges)
+}
+
 function clipSnippet(snippet, query, maxChars = SNIPPET_MAX_CHARS) {
   if (typeof snippet !== 'string' || snippet === '') return { text: '', ranges: [] }
   const match = matchText(query, snippet)
-  if (snippet.length <= maxChars) return { text: snippet, ranges: match.ranges }
+  // 宿主摘要含 `…` 时 matchText 会给空 ranges；用字面位置补齐，关键词照样可见可高亮。
+  const allRanges = match.ranges.length > 0 ? match.ranges : literalRanges(query, snippet)
+  if (snippet.length <= maxChars) return { text: snippet, ranges: allRanges }
 
-  // 以第一个命中点为中心开窗；没命中就从开头截。
-  const focus = match.ranges.length > 0 ? match.ranges[0][0] : 0
-  const half = Math.floor(maxChars / 2)
-  let start = Math.max(0, focus - half)
+  // 锚点取关键词字面位置：matchText 的子序列起点可能落在更早的无关字符上，
+  // 把关键词推到窗口右侧省略号外（真机实测 120 字窗口里落在第 81 字）。
+  const focus = allRanges.length > 0 ? allRanges[0][0] : 0
+  const lead = Math.max(0, Math.floor(maxChars / 3) - 1)
+  let start = Math.max(0, focus - lead)
   const end = Math.min(snippet.length, start + maxChars)
   start = Math.max(0, end - maxChars)
 
   const text = snippet.slice(start, end)
-  const ranges = mergeRanges(match.ranges
+  const ranges = mergeRanges(allRanges
     .filter(([s, e]) => e > start && s < end)
     .map(([s, e]) => [Math.max(0, s - start), Math.min(text.length, e - start)]))
   return { text, ranges }
+}
+
+/**
+ * 正文相关性：只数**可见摘要窗口内**查询词出现的次数，封顶 8。
+ *
+ * 基线 +3（命中即有效），每多一次完整词命中 +1。不按会话更新时间或文档长度
+ * 打分 —— 宿主 FTS 的 `document_length ASC` 会让短注入模板天然压过真实对话。
+ * @param {string} query - 用户输入。
+ * @param {string} clippedText - 已裁剪的摘要文本。
+ * @returns {number} 3..8 的正文分。
+ */
+function contentRelevance(query, clippedText) {
+  if (typeof clippedText !== 'string' || clippedText === '') return 0
+  const { phrases, words } = parseSearchQuery(query)
+  const hay = normalizeText(clippedText)
+  let hits = 0
+  for (const term of [...phrases, ...words]) {
+    const needle = normalizeText(term)
+    if (needle === '') continue
+    let at = hay.indexOf(needle)
+    while (at >= 0 && hits < 5) {
+      hits += 1
+      at = hay.indexOf(needle, at + needle.length)
+    }
+    if (hits >= 5) break
+  }
+  return 3 + hits
 }
 
 /* ────────────────────────── 工作区分组 ────────────────────────── */
@@ -584,15 +707,20 @@ function computeResults(input) {
 
     const titleMatch = matchText(trimmed, title)
     const workspaceMatch = matchText(trimmed, candidate.workspaceTitle)
-    const contentHit = typeof snippet === 'string' && snippet !== ''
+    const contentHit = typeof snippet === 'string' && snippet !== '' && !isInjectedMemory(snippet)
     if (titleMatch.score === 0 && workspaceMatch.score === 0 && !contentHit) continue
+    // 正文按可见窗口内的完整词命中次数给分（3..8），不再一律 +3 靠日期排；
+    // 同时把 clipSnippet 的结果留着给渲染用，全文路径不重复跑 matchText。
+    const clipped = contentHit ? clipSnippet(snippet, trimmed) : { text: '', ranges: [] }
+    const contentScore = contentRelevance(trimmed, clipped.text)
     scored.push({
       ...candidate,
       title,
       snippet,
+      clipped,
       score: titleMatch.score,
       titleRanges: titleMatch.ranges,
-      total: titleMatch.score * 10 + workspaceMatch.score * 2 + (contentHit ? 3 : 0),
+      total: titleMatch.score * 10 + workspaceMatch.score * 2 + (contentHit ? contentScore : 0),
     })
   }
 
@@ -632,7 +760,7 @@ function computeResults(input) {
       label: flat ? '' : (key === UNGROUPED_KEY ? fallbackLabel('', '') : members[0].workspaceTitle),
       count: members.length,
       items: shown.map((item) => {
-        const clipped = item.snippet === undefined ? { text: '', ranges: [] } : clipSnippet(item.snippet, trimmed)
+        const clipped = item.clipped ?? { text: '', ranges: [] }
         return {
           id: String(item.row.id),
           title: item.title,
@@ -644,6 +772,7 @@ function computeResults(input) {
           running: item.row.running === true,
           archived: item.row.archived === true,
           titleRanges: item.titleRanges,
+          total: item.total,
           snippet: clipped.text,
           snippetRanges: clipped.ranges,
           language: detectLanguage(clipped.text),
@@ -653,15 +782,13 @@ function computeResults(input) {
   }
 
   // ⑤ 分组间也按「最好的那条」排序，避免强命中被塞到很后面。
+  // 排序键直接挂在 item 上，避免对每个分组做 scored.find 的 O(N²) 扫描。
   if (!flat) {
     groups.sort((a, b) => {
-      const best = (group) => group.items[0] ?? null
-      const ai = best(a)
-      const bi = best(b)
+      const ai = a.items[0] ?? null
+      const bi = b.items[0] ?? null
       if (ai === null || bi === null) return 0
-      const at = scored.find((s) => String(s.row.id) === ai.id)?.total ?? 0
-      const bt = scored.find((s) => String(s.row.id) === bi.id)?.total ?? 0
-      if (bt !== at) return bt - at
+      if (bi.total !== ai.total) return bi.total - ai.total
       return bi.updatedAt - ai.updatedAt
     })
   }
@@ -1663,12 +1790,11 @@ function createSearchPanel(React) {
       setEventSearch({ sessionId, query: q, events: [], total: 0, loading: true, error: null })
       Promise.resolve().then(() => api.searchEvents({ sessionId, query: q, limit: 60 }))
         .then((result) => {
+          // 剔除注入记忆块造成的假命中，并按净化后的可见事件重算「命中 N 处」。
+          // total 的口径是「本次拉取窗口内剔除污点后的命中数」，不再把注入模板算进去。
+          const { events, total } = cleanEventResult(result)
           setEventSearch({
-            sessionId, query: q,
-            events: Array.isArray(result?.items) ? result.items : [],
-            total: Number.isFinite(result?.total) ? result.total
-              : (Array.isArray(result?.items) ? result.items.length : 0),
-            loading: false, error: null,
+            sessionId, query: q, events, total, loading: false, error: null,
           })
         })
         .catch((error) => {
@@ -1884,18 +2010,22 @@ function createSearchPanel(React) {
                 ? h('div', { className: 'npie-search-event-hint' }, zh ? '搜索事件中…' : 'Searching events…')
                 : eventSearch.error
                   ? h('div', { className: 'npie-search-event-hint' }, eventSearch.error)
-                  : eventSearch.events.length === 0
-                    ? h('div', { className: 'npie-search-event-hint' }, zh ? '没有匹配的事件' : 'No matching events')
-                    : eventSearch.events.map((ev) => h('button', {
-                      type: 'button',
-                      key: ev.seq,
-                      className: 'npie-search-event-row',
-                      onClick: (e) => { e.stopPropagation(); openEvent(item.id, ev.seq) },
-                    },
-                      h('span', { className: 'npie-search-event-seq', key: 'seq' }, '#' + ev.seq),
-                      h('span', { className: 'npie-search-event-type', key: 'type' }, String(ev.type ?? '')),
-                      h('span', { className: 'npie-search-event-text', key: 'txt' }, String(ev.snippet ?? '')),
-                    )),
+                    : eventSearch.events.length === 0
+                      ? h('div', { className: 'npie-search-event-hint' }, zh ? '没有匹配的事件' : 'No matching events')
+                      : eventSearch.events.map((ev) => {
+                        const clipped = clipSnippet(String(ev.snippet ?? ''), eventSearch.query ?? '', 100)
+                        return h('button', {
+                          type: 'button',
+                          key: ev.seq,
+                          className: 'npie-search-event-row',
+                          onClick: (e) => { e.stopPropagation(); openEvent(item.id, ev.seq) },
+                        },
+                          h('span', { className: 'npie-search-event-seq', key: 'seq' }, '#' + ev.seq),
+                          h('span', { className: 'npie-search-event-type', key: 'type' }, String(ev.type ?? '')),
+                          h('span', { className: 'npie-search-event-text', key: 'txt' },
+                            highlight(h, clipped.text, clipped.ranges)),
+                        )
+                      }),
               eventSearch.selected
                 ? h('div', { className: 'npie-search-event-context', key: 'ctx' },
                   zh ? `第 ${eventSearch.selected.target?.seq} 条 · ${eventSearch.selected.target?.type} · 上下文 ${eventSearch.selected.before?.length ?? 0}/${eventSearch.selected.after?.length ?? 0}`
@@ -2216,8 +2346,16 @@ const WANTED_BINDING = { code: 'KeyK', modifiers: ['primary'] }
 /** 宿主自己的搜索命令：它默认占着 ⌘K，必须由它先松手我们才抢得到。 */
 const HOST_SEARCH_ID = 'session.search'
 
-/** 读全文检索的超时（毫秒）。宿主检索跑到一半卡住时，本地结果照常可用。 */
-const CONTENT_SEARCH_TIMEOUT_MS = 1200
+/** 读全文检索的超时（毫秒）。首次索引对账可能超过 1.2s，留足 4s 再放弃。 */
+const CONTENT_SEARCH_TIMEOUT_MS = 4000
+
+/** 远端主路超时：searchx 内部预算 800ms，给 1.5s 足够，别让空查询拖满 4s。 */
+const REMOTE_TIMEOUT_MS = 1500
+
+/** 同一宿主服务实例上的查询结果缓存：命中时零 IPC。 */
+const CONTENT_CACHE = new WeakMap()
+const CONTENT_CACHE_LIMIT = 24
+const CONTENT_CACHE_TTL_MS = 30_000
 
 /** 样式标签 id。 */
 const STYLE_ID = 'npie-search-style'
@@ -2341,15 +2479,34 @@ function isChineseLocale(locale) {
 
 /* ────────────────────── 全文检索 ────────────────────── */
 
+/** 按宿主服务实例隔离地读查询缓存（越界/过期一律当作未命中）。 */
+function readContentCache(sessions, q) {
+  const entry = CONTENT_CACHE.get(sessions)?.get(q)
+  if (entry === undefined || Date.now() - entry.at >= CONTENT_CACHE_TTL_MS) return undefined
+  return entry.value
+}
+
+/** 只缓存非空结果：空结果可能是索引尚未对账完成，不能把「暂空」钉死 30 秒。 */
+function writeContentCache(sessions, q, snippets) {
+  if (snippets.size === 0) return
+  let bucket = CONTENT_CACHE.get(sessions)
+  if (bucket === undefined) {
+    bucket = new Map()
+    CONTENT_CACHE.set(sessions, bucket)
+  }
+  if (bucket.size >= CONTENT_CACHE_LIMIT) bucket.delete(bucket.keys().next().value)
+  bucket.set(q, { value: snippets, at: Date.now() })
+}
+
 /**
- * 调宿主的全文检索，把结果整理成「会话 id → 摘要」。
+ * 调宿主的全文检索，把结果整理成「会话 id → 真实摘要」。
  *
- * 失败、超时、被取消都只是返回空表：本地标题匹配照常工作，
- * 用户不会因为检索挂了就看不到任何结果。
- *
- * DSH 0.4.1 起宿主接口从 `sessions.search(query, signal)`（返回 `{ items }`）
- * 改为 `sessions.searchStream(request, signal)`：异步迭代 `matches` 帧（每帧一批
- * 命中）直到 `done` 帧；首屏上限 20 条。旧接口已移除，这里按新契约消费。
+ * 0.4.1 起浏览器侧 `sessions.search()` 已被 `sessions.searchStream()` 取代：
+ * 它返回 matches / done 帧的异步流。旧契约仍保留，两条都支持。
+ * 远端 `dsh-npie-searchx` 优先，但远端空结果、失败、超时都继续回退宿主，
+ * 避免远端过滤口径与当前宿主不一致时整条检索链路静默空掉。
+ * 注入记忆块的假命中由 core.collectSnippets 统一剔除；失败、超时、被取消
+ * 都只是返回已收到的真实摘要（或空表），本地标题匹配照常工作。
  * @param {object|null} sessions - 宿主 sessions 服务。
  * @param {string} query - 查询词。
  * @param {AbortSignal} signal - 取消信号。
@@ -2357,65 +2514,74 @@ function isChineseLocale(locale) {
  */
 async function searchContent(sessions, query, signal) {
   if (typeof query !== 'string' || query.trim() === '') return new Map()
+  if (signal?.aborted) return new Map()
+  const q = query.trim()
+  if (sessions === null || typeof sessions !== 'object') return new Map()
 
-  // 优先用宿主 Remote 服务（dsh-npie-searchx）：它循环 cursor 翻页，
-  // 能突破浏览器侧 searchStream 的 20 条硬上限。
-  // 对方用 `globalThis.__npieSearchX` 暴露句柄；没装/没就绪就静默回退到宿主接口。
+  const cached = readContentCache(sessions, q)
+  if (cached !== undefined) return cached
+
+  const snippets = new Map()
+
+  // ① 远端主路（dsh-npie-searchx）：循环 cursor 翻页，突破 20 条硬上限。
+  // 对方用 `globalThis.__npieSearchX` 暴露句柄；没装/没就绪/空结果都回退宿主接口。
   const remote = globalThis?.__npieSearchX
   if (remote !== null && remote !== undefined && remote.ready === true
       && typeof remote.searchSessions === 'function') {
+    let timer
     try {
-      // 远端必须自己带超时：它没有 signal 参数，卡住时 Promise 永远不 settle，
-      // 面板就会一直停在「正在搜索…」。用 race 硬超时，慢了就回退宿主接口。
+      // 远端没有 signal 参数，卡住时 Promise 永远不 settle；用 race 硬超时。
       const result = await Promise.race([
-        remote.searchSessions({ query: query.trim(), limit: 60 }),
-        new Promise((_, reject) => setTimeout(() => reject(new Error('remote timeout')), CONTENT_SEARCH_TIMEOUT_MS)),
+        remote.searchSessions({ query: q, limit: 60 }),
+        new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('remote timeout')), REMOTE_TIMEOUT_MS) }),
       ])
-      const items = Array.isArray(result?.items) ? result.items : []
-      const snippets = new Map()
-      for (const item of items) {
-        if (item === null || typeof item !== 'object') continue
-        const id = String(item.sessionId ?? '')
-        if (id === '' || snippets.has(id)) continue
-        if (typeof item.snippet === 'string' && item.snippet !== '') snippets.set(id, item.snippet)
+      collectSnippets(result?.items, snippets)
+      if (snippets.size > 0) {
+        if (!signal?.aborted) writeContentCache(sessions, q, snippets)
+        return snippets
       }
-      return snippets
+      // 远端返回空时不能就此收工：它的过滤口径可能漏掉宿主能搜到的会话。
     } catch (_) {
-      // 远端失败就回退到宿主接口，不让面板空掉。
+      // 远端失败/超时就回退到宿主接口，不让面板空掉。
+    } finally {
+      clearTimeout(timer)
     }
   }
 
-  if (sessions === null || typeof sessions !== 'object' || typeof sessions.searchStream !== 'function') {
-    return new Map()
-  }
+  if (signal?.aborted) return snippets
 
   const timeout = new AbortController()
   const timer = setTimeout(() => timeout.abort(), CONTENT_SEARCH_TIMEOUT_MS)
   const combined = typeof AbortSignal?.any === 'function'
     ? AbortSignal.any([signal, timeout.signal].filter(Boolean))
-    : (signal || timeout.signal)
-
-  const snippets = new Map()
-  const collect = (items) => {
-    if (!Array.isArray(items)) return
-    for (const item of items) {
-      if (item === null || typeof item !== 'object') continue
-      const id = String(item.sessionId ?? '')
-      if (id === '' || snippets.has(id)) continue
-      if (typeof item.snippet === 'string' && item.snippet !== '') snippets.set(id, item.snippet)
-    }
-  }
+    : signal
 
   try {
-    for await (const frame of sessions.searchStream({ query: query.trim() }, combined)) {
-      if (frame === null || typeof frame !== 'object') continue
-      if (frame.type === 'matches') collect(frame.items)
-      else if (frame.type === 'done') break
+    if (typeof sessions.searchStream === 'function') {
+      // 0.4.1：searchStream(request, signal) → {type:'matches', items} / {type:'done'} 异步流。
+      // expanded:true 把单批上限从 20 抬到宿主的 searchExpandedLimit（默认 100）。
+      const stream = await sessions.searchStream({ query: q, archived: 'exclude', expanded: true }, combined)
+      if (stream !== null && stream !== undefined && typeof stream[Symbol.asyncIterator] === 'function') {
+        for await (const frame of stream) {
+          if (combined?.aborted) break
+          if (frame === null || typeof frame !== 'object' || frame.type !== 'matches') continue
+          collectSnippets(frame.items, snippets)
+          if (snippets.size >= 100) break
+        }
+      }
+    } else if (typeof sessions.search === 'function') {
+      // ≤0.3.0 的旧契约：sessions.search(query, signal) → {ok, value:{items}}。
+      const result = await sessions.search(q, combined)
+      if (result !== null && typeof result === 'object' && result.ok !== false) {
+        const value = result.ok === true ? result.value : result
+        collectSnippets(value?.items, snippets)
+      }
     }
+    if (!signal?.aborted) writeContentCache(sessions, q, snippets)
     return snippets
   } catch (_) {
-    // 取消、超时、宿主拒绝 —— 一律当作「没有全文结果」。
-    return new Map()
+    // 取消、超时、宿主拒绝 —— 返回已收到的片段（没有就是空表）。
+    return snippets
   } finally {
     clearTimeout(timer)
   }
@@ -3147,7 +3313,7 @@ const BEHAVIOR_VERSION = 1
     // 让 apply 阶段还能取到 React。第一版漏了这一步，插件在真机上静默不生效。
     setModuleRequire(require);
 
-    Object.assign(exports, { TABS, RECENT_LIMIT, GROUP_LIMIT, SNIPPET_MAX_CHARS, UNGROUPED_KEY, TIME_RANGES, timeRangeLabels, inTimeRange, normalizeText, lengthPreserving, TIER_PREFIX, TIER_SUBSTRING, TIER_SUBSEQUENCE, locateTerm, splitSymbol, parseSearchQuery, mergeRanges, matchText, clipSnippet, SEARCH_HISTORY_LIMIT, SEARCH_HISTORY_KEY, pushSearchHistory, exportResultsMarkdown, detectLanguage, shouldDrag, buildOwnership, computeResults, flattenResults, moveSelection, shiftTab, formatRelativeTime, tabLabels, findTurnForSeq, STYLE_TEXT, highlight, createSearchPanel, PKG, inject, COMMAND_ID, WANTED_BINDING, HOST_SEARCH_ID, CONTENT_SEARCH_TIMEOUT_MS, safeGet, readSnapshot, subscribeSnapshot, normalizeRows, isChineseLocale, searchContent, injectStyle, installCommand, BINDING_CLAIM_KEY, MAX_EDIT_ATTEMPTS, RETRY_DELAY_MS, waitForConfig, applyBinding, HEADER_SELECTOR, installSidebarButton, installOverlay, createController, setModuleRequire, resolveReact, apply, BEHAVIOR_VERSION });
+    Object.assign(exports, { TABS, RECENT_LIMIT, GROUP_LIMIT, SNIPPET_MAX_CHARS, UNGROUPED_KEY, TIME_RANGES, timeRangeLabels, inTimeRange, normalizeText, lengthPreserving, TIER_PREFIX, TIER_SUBSTRING, TIER_SUBSEQUENCE, locateTerm, splitSymbol, parseSearchQuery, mergeRanges, matchText, isInjectedMemory, collectSnippets, cleanEventResult, clipSnippet, contentRelevance, SEARCH_HISTORY_LIMIT, SEARCH_HISTORY_KEY, pushSearchHistory, exportResultsMarkdown, detectLanguage, shouldDrag, buildOwnership, computeResults, flattenResults, moveSelection, shiftTab, formatRelativeTime, tabLabels, findTurnForSeq, STYLE_TEXT, highlight, createSearchPanel, PKG, inject, COMMAND_ID, WANTED_BINDING, HOST_SEARCH_ID, CONTENT_SEARCH_TIMEOUT_MS, REMOTE_TIMEOUT_MS, safeGet, readSnapshot, subscribeSnapshot, normalizeRows, isChineseLocale, searchContent, injectStyle, installCommand, BINDING_CLAIM_KEY, MAX_EDIT_ATTEMPTS, RETRY_DELAY_MS, waitForConfig, applyBinding, HEADER_SELECTOR, installSidebarButton, installOverlay, createController, setModuleRequire, resolveReact, apply, BEHAVIOR_VERSION });
 
     return module.exports;
   }

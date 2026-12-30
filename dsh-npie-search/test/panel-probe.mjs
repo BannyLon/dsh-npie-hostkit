@@ -445,10 +445,12 @@ const workspaces = [
 window.__npieSearchX = {
   ready: true,
   searchSessions: async () => ({ items: [], count: 0, hasMore: false }),
+  // 混入一条注入记忆假命中：展开列表必须剔除它，计数也不能把它算进去。
   searchEvents: async () => ({ items: [
+    { seq: 11, type: 'user/message', time: Date.now(), surface: 'current', snippet: '… [偏好·12-06] 6 插件同步原则：BannyLon/dsh-npie-hostkit 是真相源…' },
     { seq: 12, type: 'tool/result', time: Date.now(), surface: 'current', snippet: 'TypeError: cannot read foo.bar' },
     { seq: 13, type: 'assistant/message', time: Date.now(), surface: 'current', snippet: '修复方案' },
-  ], count: 2, total: 2 }),
+  ], count: 3, total: 3 }),
   readEvent: async () => ({ target: { seq: 12, type: 'tool/result' }, before: [{ seq: 11 }], after: [] }),
 }
 

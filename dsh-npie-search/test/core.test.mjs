@@ -19,6 +19,10 @@ import {
   mergeRanges,
   matchText,
   clipSnippet,
+  contentRelevance,
+  isInjectedMemory,
+  collectSnippets,
+  cleanEventResult,
   buildOwnership,
   computeResults,
   flattenResults,
@@ -504,4 +508,85 @@ test('findTurnForSeq：目标事件落在哪一轮', () => {
   assert.equal(findTurnForSeq([], 10), null, '空投影不归属')
   assert.equal(findTurnForSeq(null, 10), null, '投影缺失不归属')
   assert.equal(findTurnForSeq(outline, NaN), null, '非法 seq 不归属')
+})
+
+/* ───────────────────── 真数据回归：注入记忆污染 ───────────────────── */
+
+// 以下三条取自 0.4.1 宿主 session-query.sqlite 对 "dsh-npie-hostkit" 的
+// 真实 FTS5 highlight + makeSnippet(240) 输出，不是臆造的样本。
+const MEM_OLD = '…的Git标签。 - [偏好·12-06] 6 插件同步原则(12-06 定)：GitHub 仓库 BannyLon/dsh-npie-hostkit 是真相源、本地目录是工作副本；habhy 本地改完说一声即由我对比差异、按文件独立 commit 推送；本地落后时以仓库为准拉回本地；每次改完立即同步。 - [事实·12-22] 仅推送…'
+const MEM_NEW = '…_facts count="8"> [偏好 · 12-06 · m1782841c] 6 插件同步原则(12-06 定)：GitHub 仓库 BannyLon/dsh-npie-hostkit 是真相源、本地目录是工作副本；habhy 本地改完说一声即由我对比差异、按文件独立 commit 推送…'
+const REAL_SNIPPET = '…thub.com/BannyLon"} repo : {"type":"git","url":"git+https://github.com/BannyLon/dsh-npie-hostkit.git"} license : MIT keywords : ["dsh","deepseek-harness","agent-preset","mode","recommend"] dsh.compat: undefined dsh.engines: {"dsh":">=0.1.'
+
+test('isInjectedMemory：两种注入记忆模板都认，真实摘要不误伤', () => {
+  assert.equal(isInjectedMemory(MEM_OLD), true, '旧模板 [偏好·日期] 必须识别')
+  assert.equal(isInjectedMemory(MEM_NEW), true, '新模板 [偏好 · 日期 · id] 与 _facts 残片必须识别')
+  assert.equal(isInjectedMemory(REAL_SNIPPET), false, '含同一关键词的真实摘要不能误判')
+  assert.equal(isInjectedMemory(''), false, '空串不抛、不为真')
+  assert.equal(isInjectedMemory(undefined), false, '非法输入不抛')
+})
+
+test('collectSnippets：注入摘要不入表，同会话只留第一条真实摘要', () => {
+  const map = collectSnippets([
+    { sessionId: 'fake', snippet: MEM_OLD },
+    { sessionId: 'fake', snippet: MEM_NEW },
+    { sessionId: 'real', snippet: MEM_OLD },
+    { sessionId: 'real', snippet: REAL_SNIPPET },
+    { sessionId: 'real', snippet: '重复应忽略' },
+    { sessionId: 'empty', snippet: '' },
+    { snippet: '缺 id 应忽略' },
+    null,
+  ])
+  assert.equal(map.size, 1, '只有真会话留在表里')
+  assert.equal(map.get('real'), REAL_SNIPPET)
+  assert.equal(map.has('fake'), false, '仅被注入记忆命中的会话必须彻底消失')
+})
+
+test('cleanEventResult：剔除注入事件并重算命中数', () => {
+  const out = cleanEventResult({
+    items: [
+      { seq: 12, type: 'user/message', snippet: MEM_NEW },
+      { seq: 26, type: 'tool/result', snippet: REAL_SNIPPET },
+      { seq: 30, type: 'user/message', snippet: MEM_OLD },
+    ],
+    total: 3,
+  })
+  assert.equal(out.events.length, 1, '两条注入事件要被滤掉')
+  assert.equal(out.events[0].seq, 26)
+  assert.equal(out.total, 1, '「命中 N 处」不能把注入事件算进去')
+  assert.deepEqual(cleanEventResult(null), { events: [], total: 0 }, '空输入不抛')
+})
+
+test('clipSnippet：关键词落在前 1/3 可见区，不被单行省略号裁掉', () => {
+  const out = clipSnippet(REAL_SNIPPET, 'dsh-npie-hostkit', 120)
+  assert.ok(out.text.includes('dsh-npie-hostkit'), '关键词必须在窗口内')
+  const at = out.text.indexOf('dsh-npie-hostkit')
+  assert.ok(at <= 40, `关键词位置 ${at} 必须落在前 1/3（<=40），否则首行看不到`)
+  assert.ok(out.ranges.length >= 1, '高亮区间不能为空')
+  // 反向对照：旧口径 half=60 会把关键词推到第 60 字，上面的 <=40 必然红。
+})
+
+test('computeResults：注入假命中不排第一，正文真实命中按相关性排序', () => {
+  const now = 1_800_000_000_000
+  const rows = [
+    { id: 'fake', title: '删除旧仓库并恢复启动脚本', updatedAt: now, blank: false },
+    { id: 'strong', title: '无关标题', updatedAt: now - 10 * 86_400_000, blank: false },
+    { id: 'weak', title: '无关标题二', updatedAt: now - 86_400_000, blank: false },
+  ]
+  const strong = '…dsh-npie-hostkit 的仓库、dsh-npie-hostkit 的索引、以及 dsh-npie-hostkit 的同步原则…'
+  const snippets = new Map([
+    ['fake', MEM_OLD],
+    ['strong', strong],
+    ['weak', '…顺带提到 dsh-npie-hostkit 一次…'],
+  ])
+  const flat = flattenResults(computeResults({
+    rows, workspaces: [], query: 'dsh-npie-hostkit', tab: 'sessions', snippets, now,
+  }))
+  assert.equal(flat.some((x) => x.id === 'fake'), false, '仅注入命中的会话必须消失')
+  assert.equal(flat.length, 2, '两条真实命中的会话都要保留')
+  assert.ok(contentRelevance('dsh-npie-hostkit', strong) > contentRelevance('dsh-npie-hostkit', '…顺带提到 dsh-npie-hostkit 一次…'),
+    '多次完整命中必须高于擦边一次命中')
+  assert.equal(flat[0].id, 'strong', '正文命中次数多的排在前面，不能只按日期')
+  assert.equal(flat[0].snippet.includes('dsh-npie-hostkit'), true)
+  assert.ok(flat[0].snippet.indexOf('dsh-npie-hostkit') <= 40, '展示摘要里关键词要在首行可见区')
 })
