@@ -187,6 +187,10 @@ export function isChineseLocale(locale) {
  *
  * 失败、超时、被取消都只是返回空表：本地标题匹配照常工作，
  * 用户不会因为检索挂了就看不到任何结果。
+ *
+ * DSH 0.4.1 起宿主接口从 `sessions.search(query, signal)`（返回 `{ items }`）
+ * 改为 `sessions.searchStream(request, signal)`：异步迭代 `matches` 帧（每帧一批
+ * 命中）直到 `done` 帧；首屏上限 20 条。旧接口已移除，这里按新契约消费。
  * @param {object|null} sessions - 宿主 sessions 服务。
  * @param {string} query - 查询词。
  * @param {AbortSignal} signal - 取消信号。
@@ -196,7 +200,7 @@ export async function searchContent(sessions, query, signal) {
   if (typeof query !== 'string' || query.trim() === '') return new Map()
 
   // 优先用宿主 Remote 服务（dsh-npie-searchx）：它循环 cursor 翻页，
-  // 能突破浏览器侧 sessions.search 的 20 条硬上限。
+  // 能突破浏览器侧 searchStream 的 20 条硬上限。
   // 对方用 `globalThis.__npieSearchX` 暴露句柄；没装/没就绪就静默回退到宿主接口。
   const remote = globalThis?.__npieSearchX
   if (remote !== null && remote !== undefined && remote.ready === true
@@ -222,7 +226,7 @@ export async function searchContent(sessions, query, signal) {
     }
   }
 
-  if (sessions === null || typeof sessions !== 'object' || typeof sessions.search !== 'function') {
+  if (sessions === null || typeof sessions !== 'object' || typeof sessions.searchStream !== 'function') {
     return new Map()
   }
 
@@ -230,20 +234,24 @@ export async function searchContent(sessions, query, signal) {
   const timer = setTimeout(() => timeout.abort(), CONTENT_SEARCH_TIMEOUT_MS)
   const combined = typeof AbortSignal?.any === 'function'
     ? AbortSignal.any([signal, timeout.signal].filter(Boolean))
-    : signal
+    : (signal || timeout.signal)
 
-  try {
-    const result = await sessions.search(query.trim(), combined)
-    if (result === null || typeof result !== 'object') return new Map()
-    if (result.ok === false) return new Map()
-    const value = result.ok === true ? result.value : result
-    const items = Array.isArray(value?.items) ? value.items : []
-    const snippets = new Map()
+  const snippets = new Map()
+  const collect = (items) => {
+    if (!Array.isArray(items)) return
     for (const item of items) {
       if (item === null || typeof item !== 'object') continue
       const id = String(item.sessionId ?? '')
       if (id === '' || snippets.has(id)) continue
       if (typeof item.snippet === 'string' && item.snippet !== '') snippets.set(id, item.snippet)
+    }
+  }
+
+  try {
+    for await (const frame of sessions.searchStream({ query: query.trim() }, combined)) {
+      if (frame === null || typeof frame !== 'object') continue
+      if (frame.type === 'matches') collect(frame.items)
+      else if (frame.type === 'done') break
     }
     return snippets
   } catch (_) {

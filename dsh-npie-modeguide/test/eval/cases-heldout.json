@@ -1,45 +1,45 @@
 [
   {
     "text": "在设置里加一个开关，控制是否自动保存",
-    "expect": "cordis",
+    "expect": "ptc",
     "lang": "zh",
     "why": "动作+对象组合：加 + 开关"
   },
   {
     "text": "把主题改成深色",
-    "expect": "cordis",
+    "expect": "ptc",
     "lang": "zh",
     "why": "动作+对象：改 + 主题"
   },
   {
     "text": "给侧边栏加一个搜索框",
-    "expect": "cordis",
+    "expect": "ptc",
     "lang": "zh",
     "why": "动作+对象：加 + 侧边栏"
   },
   {
     "text": "add a shortcut to open settings",
-    "expect": "cordis",
+    "expect": "ptc",
     "lang": "en",
     "why": "英文动作+对象：add + shortcut"
   },
   {
     "text": "你能帮我写一个插件吗",
-    "expect": "cordis",
+    "expect": "ptc",
     "lang": "zh",
     "why": "写一个插件（不是 pinned 里的原话，靠组合判据）"
   },
   {
     "text": "这个功能能不能做成插件",
-    "expect": "cordis",
+    "expect": "ptc",
     "lang": "zh",
     "why": "做 + 插件"
   },
   {
     "text": "把这两个子代理并行起来跑",
-    "expect": "standard",
+    "expect": "default",
     "lang": "zh",
-    "why": "并行 + 子代理 = 工作流编排"
+    "why": "0.4.1 已移除工作流工具：子代理在默认的智能体模式里直接可用，不需要换模式"
   },
   {
     "text": "我要跑一个对照实验，看两个模型谁强",
@@ -75,7 +75,7 @@
     "text": "帮我解释一下 workflow 和 ptc 的区别",
     "expect": "default",
     "lang": "zh",
-    "why": "解释 + 两个模式名同时出现，不该被带去任何一边"
+    "why": "0.4.1 已移除工作流工具：子代理在默认的智能体模式里直接可用，不需要换模式"
   },
   {
     "text": "don't add a panel for this",
@@ -105,6 +105,6 @@
     "text": "怎么把这段 JSON 转成 CSV",
     "expect": "default",
     "lang": "zh",
-    "why": "单次格式转换，标准模式的 bash 就能做"
+    "why": "单次格式转换，传统模式的 bash 就能做"
   }
 ]

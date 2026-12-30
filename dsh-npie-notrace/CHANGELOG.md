@@ -1,5 +1,10 @@
 # 变更记录
 
+## 0.2.1 — 2026-12-07（0.4.1-alpha.1 适配）
+
+- 基线更新为 DSH 0.4.1-alpha.1：7 条 `GUARDED_ROWS` 在桌面端 `dsh-base` + `dsh-web-app` 两个 bundle 的 patch 源中全部存在，`cordis-plugin-loader` 仍保留 `tree.store[id]` 与 `get disabled()` 读取路径；测试 37 项全绿。
+- 本轮只做静态组合树核对 + 测试，未对 0.4.1 桌面端重新抓包复核外发路径；拦截表口径不变。
+
 ## 0.2.1 — 2026-12-07
 
 起因：对 DSH 0.2.3-alpha.4 做了一次全方位可行性核查，发现三处需要修正的地方。

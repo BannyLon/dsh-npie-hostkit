@@ -7,20 +7,20 @@
   "matrix": {
     "columns": [
       {
-        "id": "standard",
-        "name": "标准模式"
+        "id": "ptc",
+        "name": "智能体模式"
       },
       {
-        "id": "ptc",
-        "name": "PTC 模式"
+        "id": "chat",
+        "name": "聊天模式"
+      },
+      {
+        "id": "standard",
+        "name": "传统模式"
       },
       {
         "id": "minimal",
         "name": "极简模式"
-      },
-      {
-        "id": "cordis",
-        "name": "创造模式"
       }
     ],
     "rows": [
@@ -29,10 +29,10 @@
         "label": "文件读写",
         "hint": "读、写、编辑工作区文件",
         "cells": {
-          "standard": true,
           "ptc": true,
-          "minimal": false,
-          "cordis": true
+          "chat": false,
+          "standard": true,
+          "minimal": false
         }
       },
       {
@@ -40,10 +40,21 @@
         "label": "文件搜索",
         "hint": "按名找文件、按内容搜索",
         "cells": {
-          "standard": true,
           "ptc": true,
-          "minimal": false,
-          "cordis": true
+          "chat": false,
+          "standard": true,
+          "minimal": false
+        }
+      },
+      {
+        "id": "shell",
+        "label": "终端命令",
+        "hint": "跑 bash / pwsh 命令",
+        "cells": {
+          "ptc": true,
+          "chat": false,
+          "standard": true,
+          "minimal": true
         }
       },
       {
@@ -51,10 +62,10 @@
         "label": "联网检索",
         "hint": "网页搜索与抓取",
         "cells": {
-          "standard": true,
           "ptc": true,
-          "minimal": false,
-          "cordis": true
+          "chat": true,
+          "standard": true,
+          "minimal": false
         }
       },
       {
@@ -62,10 +73,10 @@
         "label": "子代理",
         "hint": "派生子代理并行干活",
         "cells": {
-          "standard": true,
           "ptc": true,
-          "minimal": false,
-          "cordis": true
+          "chat": false,
+          "standard": true,
+          "minimal": false
         }
       },
       {
@@ -73,10 +84,10 @@
         "label": "计划模式",
         "hint": "先出方案再动手",
         "cells": {
-          "standard": true,
           "ptc": true,
-          "minimal": false,
-          "cordis": true
+          "chat": false,
+          "standard": true,
+          "minimal": false
         }
       },
       {
@@ -84,10 +95,10 @@
         "label": "技能",
         "hint": "加载并使用 Skill",
         "cells": {
-          "standard": true,
           "ptc": true,
-          "minimal": false,
-          "cordis": true
+          "chat": false,
+          "standard": true,
+          "minimal": false
         }
       },
       {
@@ -95,10 +106,10 @@
         "label": "目标",
         "hint": "跨轮持续推进一个目标",
         "cells": {
-          "standard": true,
           "ptc": true,
-          "minimal": false,
-          "cordis": true
+          "chat": false,
+          "standard": true,
+          "minimal": false
         }
       },
       {
@@ -106,10 +117,43 @@
         "label": "任务清单",
         "hint": "给多步任务记进度",
         "cells": {
-          "standard": true,
           "ptc": true,
-          "minimal": false,
-          "cordis": true
+          "chat": false,
+          "standard": true,
+          "minimal": false
+        }
+      },
+      {
+        "id": "cua",
+        "label": "自动电脑操作",
+        "hint": "操作你授权的应用（Computer Use）",
+        "cells": {
+          "ptc": true,
+          "chat": false,
+          "standard": true,
+          "minimal": false
+        }
+      },
+      {
+        "id": "ptc",
+        "label": "execute 代码执行",
+        "hint": "写一段 JS 批量调工具，只回结果",
+        "cells": {
+          "ptc": true,
+          "chat": false,
+          "standard": false,
+          "minimal": false
+        }
+      },
+      {
+        "id": "document",
+        "label": "Office 文档",
+        "hint": "生成、转换与重算文档",
+        "cells": {
+          "ptc": true,
+          "chat": false,
+          "standard": true,
+          "minimal": false
         }
       },
       {
@@ -117,10 +161,10 @@
         "label": "改 DSH 本体",
         "hint": "写插件、改预设、加界面",
         "cells": {
+          "ptc": true,
+          "chat": false,
           "standard": true,
-          "ptc": false,
-          "minimal": false,
-          "cordis": true
+          "minimal": false
         }
       },
       {
@@ -128,10 +172,10 @@
         "label": "插件管理",
         "hint": "装、卸、启停插件",
         "cells": {
-          "standard": "conditional",
           "ptc": "conditional",
-          "minimal": false,
-          "cordis": "conditional"
+          "chat": false,
+          "standard": "conditional",
+          "minimal": false
         }
       }
     ]

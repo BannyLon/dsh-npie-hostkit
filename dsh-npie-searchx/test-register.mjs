@@ -7,9 +7,12 @@ ctx.provide('typertGateway', {})
 ctx.provide('remoteAccess', {})
 ctx.provide('sessionQuery', {
   async listSessions() { return [{ header: { id: 's1', cwd: '/x', title: '测试', updatedAt: 1 } }] },
-  async searchSessions() { return { items: [], nextCursor: undefined } },
-  async searchEvents() { return { items: [] } },
-  async readEvent() { return { target: {}, before: [], after: [] } },
+  async readEvent() { return { target: {}, events: [] } },
+})
+ctx.provide('sessionSearch', {
+  capabilities() { return { enabled: true, indexedFields: ['title', 'prompt', 'response', 'thinking', 'tool-call'], maxLimit: 100 } },
+  async *stream() { yield { type: 'done', hasMore: false, complete: true } },
+  async searchSession() { return { sessionId: 's1', items: [], hasMore: false, complete: true } },
 })
 await new Promise(r => setTimeout(r, 100))
 

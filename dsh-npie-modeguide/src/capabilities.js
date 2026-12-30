@@ -37,6 +37,13 @@ const TOP_LEVEL_INDENT = 10
  * 也含这个子串。只挂了搜索工具、没挂读写工具的预设会被误算成「有完整文件读写」，
  * 而这恰恰是极简模式与其它模式最关键的区别 —— 一处误判就足以让推荐结论反过来。
  * `fsGated` 标记「同名但可能被降级」的那一项，由专门逻辑判断。
+ *
+ * 0.4.1-alpha.1 的能力事实（从当前内核预设 YAML 现解析，不在规则里写死）：
+ *   - `dsh-tool-workflow` / `dsh-tool-office` 已不存在（0.4.0 移除），对应能力行删除；
+ *   - `dsh-tool-cua`（自动电脑操作）是 0.4.1 新增，只有 ptc / standard 加载；
+ *   - PTC 的 execute 能力由 `dsh-tool-registry-ptc` 提供（0.4.0 的
+ *     `dsh-tool-executor-ptc` 已改名）；
+ *   - `dsh-tool-document` 是模型侧的 Office 文档工具，ptc / standard 加载。
  */
 export const CAPABILITIES = Object.freeze([
   {
@@ -55,13 +62,13 @@ export const CAPABILITIES = Object.freeze([
   ] },
   { id: 'web', label: '联网检索', hint: '网页搜索与抓取', matches: ['dsh-tool-web'] },
   { id: 'subagent', label: '子代理', hint: '派生子代理并行干活', matches: ['dsh-tool-subagent'] },
-  { id: 'workflow', label: '工作流编排', hint: '多阶段大扇出编排', matches: ['dsh-tool-workflow'] },
   { id: 'plan', label: '计划模式', hint: '先出方案再动手', matches: ['dsh-plan-mode'] },
   { id: 'skill', label: '技能', hint: '加载并使用 Skill', matches: ['dsh-tool-skill'] },
   { id: 'goal', label: '目标', hint: '跨轮持续推进一个目标', matches: ['dsh-tool-goal'] },
   { id: 'todo', label: '任务清单', hint: '给多步任务记进度', matches: ['dsh-tool-todo'] },
-  { id: 'ptc', label: 'execute 代码执行', hint: '写一段 JS 批量调工具，只回结果', matches: ['dsh-tool-executor-ptc'] },
-  { id: 'office', label: 'Office 文档', hint: '读写 Word / Excel / PPT', matches: ['dsh-tool-office'] },
+  { id: 'cua', label: '自动电脑操作', hint: '操作你授权的应用（Computer Use）', matches: ['dsh-tool-cua'] },
+  { id: 'ptc', label: 'execute 代码执行', hint: '写一段 JS 批量调工具，只回结果', matches: ['dsh-tool-registry-ptc'] },
+  { id: 'document', label: 'Office 文档', hint: '生成、转换与重算文档', matches: ['dsh-tool-document'] },
   { id: 'cordis', label: '改 DSH 本体', hint: '写插件、改预设、加界面', matches: ['dsh-tool-cordis'] },
   { id: 'pluginManager', label: '插件管理', hint: '装、卸、启停插件', matches: ['dsh-plugin-manager'] },
 ])

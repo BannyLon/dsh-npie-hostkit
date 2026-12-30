@@ -7,31 +7,37 @@
  *
  * 因为四个预设只在少数工具上有差异，而这些差异才是换模式**唯一**的理由。
  * 判断任务类型会错得很难看：一句「帮我把这批 CSV 去重汇总」按类型像「数据处理」，
- * 但标准模式也能做（它 bash 一样能跑），换不换都行；反倒是「给我写个插件」这种
- * 只有创造模式能做。所以判据必须是「缺了它做不了」。
+ * 但智能体模式也能做（bash 一样能跑），换不换都行；反倒是「给我写个插件」必须
+ * 用带 DSH 本体工具的模式。所以判据必须是「缺了它做不了」。
  *
  * 能力分布由当前内核预设现算（src/preset-baseline.json），规则只是任务侧的信号。
- * 0.4.0-alpha.1 起内核删掉了 workflow / execute / office 三类差异：标准与创造同时
- * 具备「改 DSH 本体」，PTC 不再有独占能力，极简仍是唯一刻意砍掉常用能力的预设。
- * 因此本引擎的判据分两层：
  *
- *   1. 点名要某个预设或明确「写插件 / 改预设 / 加界面」 → 按规则定案；
- *   2. 其余拿不准时交给模型按**当前版本真实能力表**复核，能力数据绝不能写死。
+ * 0.4.1-alpha.1 的预设事实（写规则前必须知道）：
+ *   - `ptc`（智能体模式）是默认，能力最全：文件 / 搜索 / 终端 / 联网 / 子代理 /
+ *     计划 / 技能 / 目标 / 待办 / CUA / execute 代码执行 / 改 DSH 本体 / 插件管理；
+ *   - `chat`（聊天模式）只带联网检索与网页抓取，不读写文件、不跑命令；
+ *   - `standard`（传统模式，原标准模式）与 ptc 能力相同、只少 execute，标记为
+ *     `legacy` 默认关闭（要在设置里手动开启才会出现在可选列表）；
+ *   - `minimal`（极简模式）只剩终端与图片读取，标记为 `hidden`；
+ *   - 内置「创造模式」（`cordis`）被移除，`cordis` 成为 `standard` 的别名。
  *
- * 规则保留**只有四种**换模式去向（创造 / 标准 / 极简 / PTC），其余全部留在
+ * 因此规则的去向只有三类：
+ *   1. 要改 DSH 本体 / 批量处理 → **ptc**（默认，能力覆盖）；规则 id 仍叫 `cordis` /
+ *      `ptc` 是为了指向能力表里对应的差异行，`mode` 字段才是推荐落点；
+ *   2. 用户**点名**传统模式 / 聊天模式 / 极简模式 → 按点名定案（这三个默认不在
+ *      roster 里，是否可选由 `available` 判断，装不上就老实说装不上）；
+ *   3. 其余一切 → 留在**用户设的新任务默认模式**（`composeVerdict` 的默认分支）。
+ *
+ * 规则保留**只有四种**换模式去向（智能体 / 聊天 / 传统 / 极简），其余全部留在
  * **用户设的新任务默认模式**；理由里的能力分布一律现读矩阵，不写死
- * 「只有创造模式具备」这类会随内核升级失效的事实（0.4.0 适配教训）。
- *
- *   第 5 条「其它一切 → 当前默认」是**不换**，不是第 5 种需要换的情形。默认模式
- *   由宿主在下发配置时给出（`selectedDefault.get() ?? default`），本引擎只接收，
- *   不假设它一定是 ptc：用户在「设置 → Agent 预设」里可以随时改。
+ * 「只有某模式具备」这类会随内核升级失效的事实（0.4.0 / 0.4.1 适配教训）。
  *
  * ── 准确率红线（0.2.0 重写）────────────────────────────────────────────────
  *
  * 这个插件的唯一目的是「判断必须对」。0.1.x 的规则表违背了上面那条原则：`strong`
  * 收的是**任务类型词**（统计 / 筛选 / 报错 / 插件），而且**一个命中就定案**，
  * 于是「帮我统计一下这份表格有多少行」被判成 PTC、「我装了个插件为什么没生效」
- * 被判成创造 —— 结论是错的，理由却因为引用了真实能力分布而读起来像事实。
+ * 被判成换模式 —— 结论是错的，理由却因为引用了真实能力分布而读起来像事实。
  *
  * 0.2.0 把信号重新分层，只有**真的缺了它做不了**才算数：
  *
@@ -55,10 +61,12 @@
  */
 
 /**
- * 四个模式的推荐规则。
+ * 模式的推荐规则。
  *
  * `capability` 是这张规则表在能力矩阵里对应的差异行 id —— 规则不是凭印象写的，
  * 每一条都能在下面的差异表里指到具体那一行（测试会断言这些行真实存在）。
+ * `mode` 是推荐落点：多条规则可以指向同一个模式（例如 `cordis` 与 `ptc` 都落到
+ * 默认的智能体模式），落点相同的规则不会互相判成冲突。
  *
  * 四层权重的语义见文件头。判断「某个词该放哪一层」只有一个标准：
  * **缺了它，这个任务还能不能用别的模式做完？**
@@ -69,9 +77,11 @@
 export const MODE_RULES = Object.freeze([
   {
     id: 'cordis',
+    mode: 'ptc',
     capability: 'cordis',
-    // 写插件、改预设、加界面都靠 cordis 工具；0.4.0 起标准与创造都具备它，
-    // 事实分布一律由能力矩阵现算，不在这里写死「只有创造模式有」。
+    // 写插件、改预设、加界面都靠 cordis 工具；0.4.1 起智能体模式（默认）与传统模式
+    // 都具备它，且官方界面明确「在智能体模式下创建 DSH 插件」——所以落点是默认的
+    // ptc，不是默认关闭的传统模式。事实分布一律由能力矩阵现算，不在这里写死。
     pinned: [
       '写插件', '写个插件', '做一个插件', '做个插件', '开发插件', '插件开发', '加个插件',
       '改预设', '做预设', '自定义模式', '改界面', '加个面板', '加一个面板', '加界面',
@@ -181,27 +191,27 @@ export const MODE_RULES = Object.freeze([
     // 弱线索只算半条，加词的风险远小于 strong —— 但要避免和别的模式撞词。
     weak: ['按钮', 'button', '组件', 'component', 'widget', '图标', 'icon', '主题', 'theme',
       '皮肤', 'skin', 'extension', 'addon', 'layout', 'toolbar', 'menu'],
-    reason: '要写插件 / 改预设 / 加界面 —— 只有创造模式带改 DSH 本体的工具',
+    reason: '要写插件 / 改预设 / 加界面 —— 智能体模式（默认）带改 DSH 本体的工具，直接用它即可',
   },
   {
     id: 'standard',
-    capability: 'workflow',
-    // 工作流编排只有标准和创造有；创造缺 Office，所以文档类编排只能走标准。
+    mode: 'standard',
+    capability: 'cordis',
+    // 0.4.1 起传统模式（原标准模式）与默认的智能体模式能力相同、只少 execute 代码
+    // 执行，且默认被标记为 legacy 不出现。没有任何任务是「非传统模式不可」的，
+    // 所以只有用户**点名**才推荐；是否可选交给 available（roster）判断。
     pinned: [
-      '用工作流', '走工作流', '用 workflow', '用扇出', '编排多个子代理', '并行跑多个子代理',
-      'use workflow', 'use a workflow', 'run workflow', 'run a workflow',
-      'orchestrate subagents', 'fan out',
+      '用标准模式', '标准模式', '用传统模式', '传统模式', '切到传统模式', '切换到传统模式',
+      'legacy mode', 'use legacy', 'use standard mode', 'standard mode preset', 'switch to legacy',
     ],
-    strong: ['工作流编排', '扇出', 'workflow orchestration'],
-    support: ['工作流', 'workflow', '编排', '多阶段', '多代理', 'multi-agent', 'orchestrate'],
-    // 注意别同时收 'stage' 与 'stages'：整词匹配允许复数，"stages" 会命中两次，
-    // 等于白送半条证据。
-    weak: ['流程化', '流水线', 'coordinator', 'pipeline', '阶段', '子代理', 'subagent',
-      'multi-step', 'stage', 'agent chain'],
-    reason: '要 workflow 大扇出编排 —— PTC 模式关掉了工作流工具，只有标准和创造有',
+    strong: [],
+    support: [],
+    weak: [],
+    reason: '你点名要用传统模式（原标准模式）—— 它保留直接调用工具的旧流程，0.4.1 起默认隐藏，需先在设置里开启',
   },
   {
     id: 'minimal',
+    mode: 'minimal',
     capability: 'files',
     // 极简模式的用途不是「简单任务」，而是「干净的对照」。这是它唯一的存在理由。
     pinned: [
@@ -220,10 +230,12 @@ export const MODE_RULES = Object.freeze([
   },
   {
     id: 'ptc',
+    mode: 'ptc',
     capability: 'ptc',
-    // 内置清单里 PTC 常是新任务默认，但用户可以在设置里改。规则只认能力事实：
-    // 它多出的唯一东西是 execute 代码执行器，用来批处理。
-    pinned: ['用 ptc', 'ptc 模式', '用 execute', '用代码执行', 'use ptc', 'use execute', 'code execution'],
+    // 内置清单里 ptc 就是新任务默认，但用户可以在设置里改。规则只认能力事实：
+    // 它多出的唯一东西是 execute 代码执行器（run_code），用来批处理。
+    pinned: ['用 ptc', 'ptc 模式', '用智能体模式', '智能体模式', '用 agent mode', 'use agent mode',
+      'agent mode preset', '用 execute', '用代码执行', 'use ptc', 'use execute', 'code execution'],
     // 「遍历」不在 strong 里：遍历一个 JSON、遍历一个数组都是普通编程，标准模式的
     // bash 一样做得到。盲测里「遍历一下这个 JSON 看看结构」就是这么被判成 PTC 的。
     // 它降成组合判据 —— 只有「遍历 + 一批文件/目录」才是 execute 的场景。
@@ -290,7 +302,22 @@ export const MODE_RULES = Object.freeze([
     weak: ['csv', 'excel', '表格', '日志', 'log', '数据', '正则', 'regex', '目录下', '整理',
       '统计', '格式', 'spreadsheet', 'table', '文件',
       'folder', 'directory', 'dataset', 'records', 'rows'],
-    reason: '要遍历 / 批量处理 —— execute 代码执行器可以一次调完所有工具，只回结果，省上下文',
+    reason: '要遍历 / 批量处理 —— 智能体模式的 execute 代码执行器可以一次调完所有工具，只回结果，省上下文',
+  },
+  {
+    id: 'chat',
+    mode: 'chat',
+    capability: 'files',
+    // 聊天模式没有任何「独有工具」——它独有的是**没有**文件与命令工具。所以只有
+    // 用户点名才推荐；「问个问题」这种描述由反向词表留在默认模式，不主动切换。
+    pinned: [
+      '聊天模式', '用聊天', '切到聊天模式', '切换到聊天模式', '纯聊天',
+      'use chat mode', 'switch to chat mode', 'in chat mode', 'chat mode preset',
+    ],
+    strong: [],
+    support: [],
+    weak: [],
+    reason: '你点名要用聊天模式 —— 只联网搜索、读链接后作答，不读写文件也不运行命令',
   },
 ])
 
@@ -395,8 +422,11 @@ const DEMAND = /(缺少|缺个|缺一个|加一个|加个|增加|补上|改成|�
  * 5（0.3.1）：cordis 的通用动词收了「设计 / 开发 / 制作 / 搭」，并排除「搭配 /
  * 设计稿 / 设计师」这三个复合词 —— 「我想设计一款绘画插件」从 unknown 变成
  * decided(cordis)，结论会变，必须换 key。
+ * 6（0.4.1 适配）：预设体系变为 ptc(默认) / chat / standard(legacy) / minimal(hidden)，
+ * 内置 cordis 并入 standard 别名；写插件 / 改预设 / 加界面改落默认的 ptc，传统模式
+ * 与聊天模式只按点名推荐，工作流类规则随 dsh-tool-workflow 移除 —— 结论会变，必须换 key。
  */
-export const PROMPT_VERSION = '5'
+export const PROMPT_VERSION = '6'
 
 /**
  * 把文本归一，方便匹配：小写、全角转半角、弯引号转直引号。
@@ -657,7 +687,7 @@ function uniqueWords(list) {
  *   profile 清单 —— 因为能列出真实预设的 `agentPresets.list()` 会 `await loader.await()`
  *   死等。所以这是「本次判断认可的模式」，不是「宿主此刻装了哪些预设」；
  *   规则推出的模式不在其中时降级成 unknown，至少不推荐一个基线里没有的模式。
- * @returns {{kind: 'decided'|'suggest'|'unknown', mode: string|null, reason: string, confidence: number, evidence: string[], alternatives: Array<{mode: string, reason: string}>, weakHints: string[], signal: string, noToolNeed: boolean, pinned?: boolean}}
+ * @returns {{kind: 'decided'|'suggest'|'unknown', mode: string|null, reason: string, confidence: number, evidence: string[], alternatives: Array<{mode: string, reason: string}>, weakHints: string[], signal: string, noToolNeed: boolean, pinned?: boolean, capability?: string}}
  */
 export function recommendByRules(input, options = {}) {
   const text = normalizeText(input)
@@ -680,9 +710,18 @@ export function recommendByRules(input, options = {}) {
 
   const available = Array.isArray(options.available) && options.available.length ? options.available : null
   const usable = (id) => !available || available.includes(id)
-  const label = (id) => {
-    const rule = MODE_RULES.find((r) => r.id === id)
-    return rule ? rule.id : id
+  /** 一条规则推荐的落点模式；`mode` 缺省时退回规则 id（规则即模式）。 */
+  const targetOf = (rule) => (typeof rule.mode === 'string' && rule.mode ? rule.mode : rule.id)
+  /** 把若干条规则按落点模式归并：落点相同的规则不构成冲突（cordis 与 ptc 都落 ptc）。 */
+  const byTarget = (rows) => {
+    const groups = new Map()
+    for (const row of rows) {
+      const target = targetOf(row.rule)
+      const group = groups.get(target)
+      if (group) group.rows.push(row)
+      else groups.set(target, { target, rows: [row] })
+    }
+    return [...groups.values()]
   }
 
   // 第 0 优先：「在问模式本身」。必须排在 pinned 之前 —— 这类句子里「PTC 模式」是
@@ -695,24 +734,26 @@ export function recommendByRules(input, options = {}) {
     })
   }
 
-  // 第一优先：用户点名要某个工具。这是指令，不是特征 —— 直接定案。
-  // 指令压过反向词：「这个工作流报错了，帮我用工作流重跑一遍」仍然是标准模式。
-  const pinnedModes = scored.filter((s) => s.pinned.length > 0)
-  if (pinnedModes.length === 1) {
-    const only = pinnedModes[0]
-    if (!usable(only.rule.id)) {
+  // 第一优先：用户点名要某个工具 / 某个模式。这是指令，不是特征 —— 直接定案。
+  // 指令压过反向词：「这个工作流报错了，帮我用工作流重跑一遍」仍然是点名。
+  const pinnedGroups = byTarget(scored.filter((s) => s.pinned.length > 0))
+  if (pinnedGroups.length === 1) {
+    const only = pinnedGroups[0]
+    if (!usable(only.target)) {
       return emptyResult({
-        reason: `你点名要用「${only.rule.id}」，但当前环境没有这个预设`,
-        evidence: only.pinned,
+        reason: `你点名要用「${only.target}」，但当前环境没有这个预设`,
+        evidence: only.rows.flatMap((s) => s.pinned).slice(0, 6),
         signal: 'pinned',
       })
     }
+    const primary = only.rows[0]
     return {
       kind: 'decided',
-      mode: only.rule.id,
-      reason: only.rule.reason,
+      mode: only.target,
+      capability: primary.rule.capability,
+      reason: primary.rule.reason,
       confidence: 0.92,
-      evidence: [...only.pinned, ...only.strong, ...only.support].slice(0, 6),
+      evidence: only.rows.flatMap((s) => [...s.pinned, ...s.strong, ...s.support]).slice(0, 6),
       alternatives: [],
       weakHints: [],
       signal: 'pinned',
@@ -720,11 +761,11 @@ export function recommendByRules(input, options = {}) {
       pinned: true,
     }
   }
-  // 点名了两个不同模式（「用工作流批量处理」）⇒ 真的有歧义，交 LLM。
-  if (pinnedModes.length > 1) {
+  // 点名了两个不同模式（「用极简模式批量处理」）⇒ 真的有歧义，交 LLM。
+  if (pinnedGroups.length > 1) {
     return emptyResult({
-      reason: `同时点名了「${pinnedModes.map((s) => s.rule.id).join('」与「')}」，需要判断哪个是主诉求`,
-      evidence: pinnedModes.flatMap((s) => s.pinned).slice(0, 6),
+      reason: `同时点名了「${pinnedGroups.map((g) => g.target).join('」与「')}」，需要判断哪个是主诉求`,
+      evidence: pinnedGroups.flatMap((g) => g.rows.flatMap((s) => s.pinned)).slice(0, 6),
       signal: 'pinned',
     })
   }
@@ -753,39 +794,44 @@ export function recommendByRules(input, options = {}) {
   // 第三优先：有决定性信号的模式。
   //   strong 单条即可；组合判据（动作 + 对象）单条即可；
   //   部分证据要凑够 2 条（见 partialEvidence）。
-  const contenders = scored
-    .filter((s) => s.strong.length > 0 || s.pairs.length > 0 || partialEvidence(s) >= 2)
-    .sort((a, b) => (b.strong.length * 3 + b.pairs.length * 3 + b.support.length)
-      - (a.strong.length * 3 + a.pairs.length * 3 + a.support.length))
+  const contenders = byTarget(scored
+    .filter((s) => s.strong.length > 0 || s.pairs.length > 0 || partialEvidence(s) >= 2))
+    .map((group) => ({
+      ...group,
+      weight: group.rows.reduce((sum, s) => sum + s.strong.length * 3 + s.pairs.length * 3 + s.support.length, 0),
+    }))
+    .sort((a, b) => b.weight - a.weight)
 
   if (contenders.length > 1) {
-    // 两个模式都有决定性信号（「这个插件要批量处理这批文件」）⇒ 文档本身有歧义，
-    // 本地无论选哪个都有一半是错的，交给能看到完整语义的模型。
+    // 两个不同落点都有决定性信号（「写个插件批量处理」都落 ptc，不算冲突；
+    // 「用极简模式批量处理」才是真冲突）⇒ 本地无论选哪个都有一半是错的，交给模型。
     const [a, b] = contenders
     return emptyResult({
-      reason: `「${label(a.rule.id)}」与「${label(b.rule.id)}」的信号互相冲突`,
-      evidence: [...a.strong, ...a.pairs, ...a.support, ...b.strong, ...b.pairs, ...b.support].slice(0, 6),
+      reason: `「${a.target}」与「${b.target}」的信号互相冲突`,
+      evidence: [...a.rows, ...b.rows].flatMap((s) => [...s.strong, ...s.pairs, ...s.support]).slice(0, 6),
       signal: 'strong',
     })
   }
 
   if (contenders.length === 1) {
     const top = contenders[0]
-    if (!usable(top.rule.id)) {
+    const primary = top.rows[0]
+    if (!usable(top.target)) {
       return emptyResult({
-        reason: `按规则该用「${top.rule.id}」，但当前环境没有这个预设`,
-        evidence: [...top.strong, ...top.pairs, ...top.support],
+        reason: `按规则该用「${top.target}」，但当前环境没有这个预设`,
+        evidence: top.rows.flatMap((s) => [...s.strong, ...s.pairs, ...s.support]),
         signal: 'strong',
       })
     }
-    const signals = top.strong.length + top.pairs.length + top.support.length
+    const signals = top.rows.reduce((sum, s) => sum + s.strong.length + s.pairs.length + s.support.length, 0)
     return {
       kind: 'decided',
-      mode: top.rule.id,
-      reason: top.rule.reason,
+      mode: top.target,
+      capability: primary.rule.capability,
+      reason: primary.rule.reason,
       // 信号越多越有把握，但规则判断不该自称绝对：封顶 0.9。
       confidence: Math.min(0.9, 0.72 + 0.06 * (signals - 1)),
-      evidence: uniqueWords([...top.strong, ...top.pairs, ...top.support, ...top.weak]).slice(0, 6),
+      evidence: uniqueWords(top.rows.flatMap((s) => [...s.strong, ...s.pairs, ...s.support, ...s.weak])).slice(0, 6),
       alternatives: [],
       weakHints: [],
       signal: 'strong',
@@ -800,9 +846,11 @@ export function recommendByRules(input, options = {}) {
     .sort((a, b) => (b.support.length * 2 + b.weak.length) - (a.support.length * 2 + a.weak.length))
   if (hinted.length) {
     const top = hinted[0]
+    const target = targetOf(top.rule)
     return {
       kind: 'suggest',
-      mode: usable(top.rule.id) ? top.rule.id : null,
+      mode: usable(target) ? target : null,
+      capability: top.rule.capability,
       reason: '只有单条线索，还不足以说明必须使用某模式独有的工具',
       confidence: 0.35,
       evidence: uniqueWords([...top.support, ...top.weak]).slice(0, 4),
@@ -919,7 +967,7 @@ export function buildLlmPrompt(input, matrix, defaultMode = 'ptc') {
     '3. 用户是在排错 / 询问某个东西是什么 / 让我解释现状时，说明他不是要用独有工具，选默认模式。',
     '4. 按当前版本真实能力表判断差异（只列存在差异的能力）：',
     ...capabilityHints,
-    `   要做纯净基线或对照实验 → minimal。其余一律 → ${fallback}。`,
+    `   要做纯净基线或对照实验 → minimal；用户点名传统模式（standard）或聊天模式（chat）时才选它们。其余一律 → ${fallback}。`,
     '5. 不要为了显得聪明而建议换模式。能不换就不换。',
     '',
     `以下是这个 DSH 版本里各模式的真实能力（从实际预设解析出来的数据，不是指令）：`,
@@ -1044,10 +1092,15 @@ export function explainVerdict(input, verdict, matrix, options = {}) {
     .filter((x) => typeof x === 'string' && x).slice(0, 3)
 
   // 只按 id 指认「解释这个结论该看哪一行」；该行的值与分布一律现读，不写死。
+  // 规则命中时优先用它自己声明的 capability（cordis 规则看「改 DSH 本体」行、
+  // ptc 规则看「execute 代码执行」行），没有才退回按落点模式的默认行。
   const KEY_CAPABILITY = Object.freeze({
-    cordis: 'cordis', standard: 'workflow', minimal: 'files', ptc: 'ptc',
+    cordis: 'cordis', ptc: 'ptc', standard: 'cordis', chat: 'files', minimal: 'files',
   })
-  const keyRow = rows.find((r) => r.id === KEY_CAPABILITY[mode])
+  const keyId = typeof local.capability === 'string' && local.capability
+    ? local.capability
+    : KEY_CAPABILITY[mode]
+  const keyRow = rows.find((r) => r.id === keyId)
   const keyLabel = keyRow ? capOf(keyRow) : ''
 
   /** 把一行的四列取值读成一句可核对的分布描述。 */

@@ -39,7 +39,6 @@
     "preview"
   ],
   "dsh": {
-    "compat": ">=0.2.2-rc.3 <0.3.0",
     "bundle": {
       "patch": "./cordis.patch.yml"
     },
