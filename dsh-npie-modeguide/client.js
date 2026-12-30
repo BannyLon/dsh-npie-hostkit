@@ -1,6 +1,6 @@
 /**
  * dsh-npie-modeguide — 浏览器半区（由 build.mjs 生成，不要手改）。
- * source-sha1: 3706bf79ad6148e95a718c18934c32eb4b1ebc64
+ * source-sha1: 870df7c60afb12890e0e07c9786700fb44ca876e
  *
  * 改逻辑请改 src/capabilities.js / src/recommender.js / adapter.js，然后 node build.mjs。
  */
@@ -12,8 +12,8 @@ window.__ModuleLoader__.load({
     var module = { exports: {} };
     var exports = module.exports;
     Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
-    const LOCALES = {"zh":{"trigger":"模式推荐","triggerAria":"模式推荐：描述任务，判断该用哪个 Agent 预设","suggestPrefix":"建议：","askHint":"判断","sheetTitle":"模式推荐","close":"关闭","hint":"把任务写下来，只在需要某个模式独有的工具时才建议换。","mnemonic":"口诀：默认别动；写插件换创造；工作流换标准；极简只做对照。","placeholder":"例如：把下载目录 300 个文件按类型分类重命名","inputAria":"任务描述","judge":"给建议","busyModel":"请模型复核…","fallbackNote":"模型没回应，已按本地规则给出建议。","rateLimitedNote":"模型复核问得太频繁了，约 {s} 秒后可再问；这次先按本地规则给建议。","rateLimitedNoteSoon":"模型复核问得太频繁了，稍等片刻再问；这次先按本地规则给建议。","useDraft":"用输入框里的文字","byLlm":"· 模型判断","byRules":"· 规则判断","byDefault":"· 当前新任务默认：","defaultTagFallback":"· 未读到默认，按内置 PTC","apply":"切到这个模式","keepDefault":"保持当前默认","keepShort":"无需切换","alreadyDefault":"结论与你设的新任务默认一致，无需切换。","applying":"切换中…","applyRetry":"重试切换","appliedShort":"已切换","applyTimeout":"切换超时，宿主没有回应。","manualHint":" 可点输入框工具栏里当前显示模式名的地方手动切换。","lockedHint":"这个任务已经开始，模式在创建时就定下了 —— 下个新任务再用它。","applied":"已切换。","noRemote":"这个环境不支持切换模式。","applyFailedPrefix":"切换失败：","unknownReason":"未知原因","matrixToggle":"查看模式之间的差异","matrixToggleHide":"收起差异表","capability":"能力","conditional":"视操作系统而定","legend":"这张表从当前版本内核的预设定义解析；宿主能实时读取时会自动更新。只列出各模式之间有差别的能力；✓ 有　· 没有　? 视环境而定。","feedbackAsk":"这个判断准吗","feedbackUp":"判对了","feedbackDown":"判错了","feedbackThanks":"已记在本机","feedbackFailed":"没记上","statsShow":"本机统计","statsHide":"收起统计","statsJudged":"判了几次","statsRule":"规则定案","statsModel":"模型定案","statsDefault":"留在默认","statsCalls":"模型调用","statsCache":"缓存命中","statsLimited":"被限流","statsAvg":"模型平均耗时","statsFeedback":"反馈","statsUnavailable":"宿主没给出统计（这次运行可能还没走过判定）。","settingsFallback":"规则拿不准时，允许问一次模型","settingsTimeout":"单次判定超时（毫秒）","settingsHint":"改动立刻生效，并写进当前 profile 的配置。","settingsUnavailable":"宿主没把这行的设置下发给界面（旧版本宿主，或插件行 id 与设置命名空间不一致）。","mode_minimal":"极简模式","mode_standard":"标准模式","mode_ptc":"PTC 模式","mode_cordis":"创造模式","short_minimal":"极简","short_standard":"标准","short_ptc":"PTC","short_cordis":"创造","cap_files":"文件读写","cap_search":"文件搜索","cap_shell":"终端命令","cap_web":"联网检索","cap_subagent":"子代理","cap_workflow":"工作流编排","cap_plan":"计划模式","cap_skill":"技能","cap_goal":"目标","cap_todo":"任务清单","cap_ptc":"execute 代码执行","cap_office":"Office 文档","cap_cordis":"改 DSH 本体","cap_pluginManager":"插件管理"},"en":{"trigger":"Mode guide","triggerAria":"Mode guide: describe a task to decide which Agent preset to use","suggestPrefix":"Suggest: ","askHint":"Judge","sheetTitle":"Mode guide","close":"Close","hint":"Describe the task. Switch only if it needs a mode-exclusive tool.","mnemonic":"Default: stay put. Creative for plugins, Standard for workflows, Minimal for baselines.","placeholder":"e.g. Sort and rename 300 files in my Downloads folder by type","inputAria":"Task description","judge":"Recommend","busyModel":"Asking the model…","fallbackNote":"No model response; showing the rule-based recommendation.","rateLimitedNote":"Model review was called too often; try again in about {s}s. Showing the rule-based recommendation for now.","rateLimitedNoteSoon":"Model review was called too often; try again shortly. Showing the rule-based recommendation for now.","useDraft":"Use composer text","byLlm":"· model","byRules":"· rules","byDefault":"· current default: ","defaultTagFallback":"· default unread; using built-in PTC","apply":"Switch to this mode","keepDefault":"Keep current default","keepShort":"No switch needed","alreadyDefault":"This matches your default for new tasks; no switch needed.","applying":"Switching…","applyRetry":"Retry switch","appliedShort":"Switched","applyTimeout":"Switch timed out; the host did not respond.","manualHint":" You can switch manually from the current mode label in the composer toolbar.","lockedHint":"This task has already started; its mode was fixed when it was created. Use this on your next new task.","applied":"Switched.","noRemote":"Mode switching is not available in this environment.","applyFailedPrefix":"Switch failed: ","unknownReason":"unknown reason","matrixToggle":"See how the modes differ","matrixToggleHide":"Hide differences","capability":"Capability","conditional":"Depends on the operating system","legend":"Parsed from this version's preset definitions; refreshed live when the host exposes them. Only capabilities that differ are listed; ✓ yes  · no  ? depends on environment.","feedbackAsk":"Was this verdict right?","feedbackUp":"Right","feedbackDown":"Wrong","feedbackThanks":"saved locally","feedbackFailed":"not saved","statsShow":"Local stats","statsHide":"Hide stats","statsJudged":"verdicts","statsRule":"decided by rules","statsModel":"decided by model","statsDefault":"kept the default","statsCalls":"model calls","statsCache":"cache hits","statsLimited":"rate-limited","statsAvg":"avg model time","statsFeedback":"feedback","statsUnavailable":"The host returned no stats (this run may not have judged anything yet).","settingsFallback":"Ask the model once when rules are unsure","settingsTimeout":"Judge timeout (ms)","settingsHint":"Changes apply immediately and are written to this profile's config.","settingsUnavailable":"The host is not serving this row's settings (older host, or the plugin row id does not match the settings namespace).","mode_minimal":"Minimal","mode_standard":"Standard","mode_ptc":"PTC","mode_cordis":"Creative","short_minimal":"Minimal","short_standard":"Standard","short_ptc":"PTC","short_cordis":"Creative","cap_files":"File read/write","cap_search":"File search","cap_shell":"Terminal","cap_web":"Web search","cap_subagent":"Subagents","cap_workflow":"Workflow","cap_plan":"Plan mode","cap_skill":"Skills","cap_goal":"Goals","cap_todo":"Task list","cap_ptc":"execute (code mode)","cap_office":"Office documents","cap_cordis":"Edit DSH itself","cap_pluginManager":"Plugin manager"}};
-    const PRESET_BASELINE = {"columns":[{"id":"standard","name":"标准模式"},{"id":"ptc","name":"PTC 模式"},{"id":"minimal","name":"极简模式"},{"id":"cordis","name":"创造模式"}],"rows":[{"id":"files","label":"文件读写","hint":"读、写、编辑工作区文件","cells":{"standard":true,"ptc":true,"minimal":false,"cordis":true}},{"id":"search","label":"文件搜索","hint":"按名找文件、按内容搜索","cells":{"standard":true,"ptc":true,"minimal":false,"cordis":true}},{"id":"web","label":"联网检索","hint":"网页搜索与抓取","cells":{"standard":true,"ptc":true,"minimal":false,"cordis":true}},{"id":"subagent","label":"子代理","hint":"派生子代理并行干活","cells":{"standard":true,"ptc":true,"minimal":false,"cordis":true}},{"id":"plan","label":"计划模式","hint":"先出方案再动手","cells":{"standard":true,"ptc":true,"minimal":false,"cordis":true}},{"id":"skill","label":"技能","hint":"加载并使用 Skill","cells":{"standard":true,"ptc":true,"minimal":false,"cordis":true}},{"id":"goal","label":"目标","hint":"跨轮持续推进一个目标","cells":{"standard":true,"ptc":true,"minimal":false,"cordis":true}},{"id":"todo","label":"任务清单","hint":"给多步任务记进度","cells":{"standard":true,"ptc":true,"minimal":false,"cordis":true}},{"id":"cordis","label":"改 DSH 本体","hint":"写插件、改预设、加界面","cells":{"standard":true,"ptc":false,"minimal":false,"cordis":true}},{"id":"pluginManager","label":"插件管理","hint":"装、卸、启停插件","cells":{"standard":"conditional","ptc":"conditional","minimal":false,"cordis":"conditional"}}]};
+    const LOCALES = {"zh":{"trigger":"模式推荐","triggerAria":"模式推荐：描述任务，判断该用哪个 Agent 预设","suggestPrefix":"建议：","askHint":"判断","sheetTitle":"模式推荐","close":"关闭","hint":"把任务写下来，只在需要某个模式独有的工具时才建议换。","mnemonic":"口诀：默认别动（智能体模式全能）；写插件也在智能体模式；纯问答点名聊天模式；传统模式点名用；极简只做对照。","placeholder":"例如：把下载目录 300 个文件按类型分类重命名","inputAria":"任务描述","judge":"给建议","busyModel":"请模型复核…","fallbackNote":"模型没回应，已按本地规则给出建议。","rateLimitedNote":"模型复核问得太频繁了，约 {s} 秒后可再问；这次先按本地规则给建议。","rateLimitedNoteSoon":"模型复核问得太频繁了，稍等片刻再问；这次先按本地规则给建议。","useDraft":"用输入框里的文字","byLlm":"· 模型判断","byRules":"· 规则判断","byDefault":"· 当前新任务默认：","defaultTagFallback":"· 未读到默认，按内置智能体模式","apply":"切到这个模式","keepDefault":"保持当前默认","keepShort":"无需切换","alreadyDefault":"结论与你设的新任务默认一致，无需切换。","applying":"切换中…","applyRetry":"重试切换","appliedShort":"已切换","applyTimeout":"切换超时，宿主没有回应。","manualHint":" 可点输入框工具栏里当前显示模式名的地方手动切换。","lockedHint":"这个任务已经开始，模式在创建时就定下了 —— 下个新任务再用它。","applied":"已切换。","noRemote":"这个环境不支持切换模式。","applyFailedPrefix":"切换失败：","unknownReason":"未知原因","matrixToggle":"查看模式之间的差异","matrixToggleHide":"收起差异表","capability":"能力","conditional":"视操作系统而定","legend":"这张表从当前版本内核的预设定义解析；宿主能实时读取时会自动更新。只列出各模式之间有差别的能力；✓ 有　· 没有　? 视环境而定。","feedbackAsk":"这个判断准吗","feedbackUp":"判对了","feedbackDown":"判错了","feedbackThanks":"已记在本机","feedbackFailed":"没记上","statsShow":"本机统计","statsHide":"收起统计","statsJudged":"判了几次","statsRule":"规则定案","statsModel":"模型定案","statsDefault":"留在默认","statsCalls":"模型调用","statsCache":"缓存命中","statsLimited":"被限流","statsAvg":"模型平均耗时","statsFeedback":"反馈","statsUnavailable":"宿主没给出统计（这次运行可能还没走过判定）。","settingsFallback":"规则拿不准时，允许问一次模型","settingsTimeout":"单次判定超时（毫秒）","settingsHint":"改动立刻生效，并写进当前 profile 的配置。","settingsUnavailable":"宿主没把这行的设置下发给界面（旧版本宿主，或插件行 id 与设置命名空间不一致）。","mode_minimal":"极简模式","mode_standard":"传统模式","mode_ptc":"智能体模式","mode_cordis":"传统模式","short_minimal":"极简","short_standard":"传统","short_ptc":"智能体","short_cordis":"传统","cap_files":"文件读写","cap_search":"文件搜索","cap_shell":"终端命令","cap_web":"联网检索","cap_subagent":"子代理","cap_plan":"计划模式","cap_skill":"技能","cap_goal":"目标","cap_todo":"任务清单","cap_ptc":"execute 代码执行","cap_cordis":"改 DSH 本体","cap_pluginManager":"插件管理","mode_chat":"聊天模式","short_chat":"聊天","cap_cua":"自动电脑操作","cap_document":"Office 文档"},"en":{"trigger":"Mode guide","triggerAria":"Mode guide: describe a task to decide which Agent preset to use","suggestPrefix":"Suggest: ","askHint":"Judge","sheetTitle":"Mode guide","close":"Close","hint":"Describe the task. Switch only if it needs a mode-exclusive tool.","mnemonic":"Default: stay put (Agent Mode does it all). Plugins live in Agent Mode too; Chat only when you name it; Legacy only when you name it; Minimal for baselines.","placeholder":"e.g. Sort and rename 300 files in my Downloads folder by type","inputAria":"Task description","judge":"Recommend","busyModel":"Asking the model…","fallbackNote":"No model response; showing the rule-based recommendation.","rateLimitedNote":"Model review was called too often; try again in about {s}s. Showing the rule-based recommendation for now.","rateLimitedNoteSoon":"Model review was called too often; try again shortly. Showing the rule-based recommendation for now.","useDraft":"Use composer text","byLlm":"· model","byRules":"· rules","byDefault":"· current default: ","defaultTagFallback":"· default unread; using built-in Agent Mode","apply":"Switch to this mode","keepDefault":"Keep current default","keepShort":"No switch needed","alreadyDefault":"This matches your default for new tasks; no switch needed.","applying":"Switching…","applyRetry":"Retry switch","appliedShort":"Switched","applyTimeout":"Switch timed out; the host did not respond.","manualHint":" You can switch manually from the current mode label in the composer toolbar.","lockedHint":"This task has already started; its mode was fixed when it was created. Use this on your next new task.","applied":"Switched.","noRemote":"Mode switching is not available in this environment.","applyFailedPrefix":"Switch failed: ","unknownReason":"unknown reason","matrixToggle":"See how the modes differ","matrixToggleHide":"Hide differences","capability":"Capability","conditional":"Depends on the operating system","legend":"Parsed from this version's preset definitions; refreshed live when the host exposes them. Only capabilities that differ are listed; ✓ yes  · no  ? depends on environment.","feedbackAsk":"Was this verdict right?","feedbackUp":"Right","feedbackDown":"Wrong","feedbackThanks":"saved locally","feedbackFailed":"not saved","statsShow":"Local stats","statsHide":"Hide stats","statsJudged":"verdicts","statsRule":"decided by rules","statsModel":"decided by model","statsDefault":"kept the default","statsCalls":"model calls","statsCache":"cache hits","statsLimited":"rate-limited","statsAvg":"avg model time","statsFeedback":"feedback","statsUnavailable":"The host returned no stats (this run may not have judged anything yet).","settingsFallback":"Ask the model once when rules are unsure","settingsTimeout":"Judge timeout (ms)","settingsHint":"Changes apply immediately and are written to this profile's config.","settingsUnavailable":"The host is not serving this row's settings (older host, or the plugin row id does not match the settings namespace).","mode_minimal":"Minimal","mode_standard":"Legacy","mode_ptc":"Agent","mode_cordis":"Legacy","short_minimal":"Minimal","short_standard":"Legacy","short_ptc":"Agent","short_cordis":"Legacy","cap_files":"File read/write","cap_search":"File search","cap_shell":"Terminal","cap_web":"Web search","cap_subagent":"Subagents","cap_plan":"Plan mode","cap_skill":"Skills","cap_goal":"Goals","cap_todo":"Task list","cap_ptc":"execute (code mode)","cap_cordis":"Edit DSH itself","cap_pluginManager":"Plugin manager","mode_chat":"Chat","short_chat":"Chat","cap_cua":"Computer use","cap_document":"Office documents"}};
+    const PRESET_BASELINE = {"columns":[{"id":"ptc","name":"智能体模式"},{"id":"chat","name":"聊天模式"},{"id":"standard","name":"传统模式"},{"id":"minimal","name":"极简模式"}],"rows":[{"id":"files","label":"文件读写","hint":"读、写、编辑工作区文件","cells":{"ptc":true,"chat":false,"standard":true,"minimal":false}},{"id":"search","label":"文件搜索","hint":"按名找文件、按内容搜索","cells":{"ptc":true,"chat":false,"standard":true,"minimal":false}},{"id":"shell","label":"终端命令","hint":"跑 bash / pwsh 命令","cells":{"ptc":true,"chat":false,"standard":true,"minimal":true}},{"id":"web","label":"联网检索","hint":"网页搜索与抓取","cells":{"ptc":true,"chat":true,"standard":true,"minimal":false}},{"id":"subagent","label":"子代理","hint":"派生子代理并行干活","cells":{"ptc":true,"chat":false,"standard":true,"minimal":false}},{"id":"plan","label":"计划模式","hint":"先出方案再动手","cells":{"ptc":true,"chat":false,"standard":true,"minimal":false}},{"id":"skill","label":"技能","hint":"加载并使用 Skill","cells":{"ptc":true,"chat":false,"standard":true,"minimal":false}},{"id":"goal","label":"目标","hint":"跨轮持续推进一个目标","cells":{"ptc":true,"chat":false,"standard":true,"minimal":false}},{"id":"todo","label":"任务清单","hint":"给多步任务记进度","cells":{"ptc":true,"chat":false,"standard":true,"minimal":false}},{"id":"cua","label":"自动电脑操作","hint":"操作你授权的应用（Computer Use）","cells":{"ptc":true,"chat":false,"standard":true,"minimal":false}},{"id":"ptc","label":"execute 代码执行","hint":"写一段 JS 批量调工具，只回结果","cells":{"ptc":true,"chat":false,"standard":false,"minimal":false}},{"id":"document","label":"Office 文档","hint":"生成、转换与重算文档","cells":{"ptc":true,"chat":false,"standard":true,"minimal":false}},{"id":"cordis","label":"改 DSH 本体","hint":"写插件、改预设、加界面","cells":{"ptc":true,"chat":false,"standard":true,"minimal":false}},{"id":"pluginManager","label":"插件管理","hint":"装、卸、启停插件","cells":{"ptc":"conditional","chat":false,"standard":"conditional","minimal":false}}]};
 
   // ── src/presets.js ──
   /**
@@ -26,9 +26,9 @@ window.__ModuleLoader__.load({
    *
    * 为什么分成两份，而不是改成一个更大的「合法 id」集合：
    *
-   *   - `PRESET_IDS` 是**内核自带**的四个预设。规则引擎的判据、词典里的显示名、
-   *     能力差异表的基线列都锚在这四个 id 上（`cordis`、`ptc` 这些 id 本身就是
-   *     能力事实的一部分）。它不能变宽 —— 变宽等于给没能力数据的 id 发合格证。
+   *   - `PRESET_IDS` 是**内核自带**的四个预设（0.4.1-alpha.1 起：智能体 ptc / 聊天 chat /
+   *     传统 standard / 极简 minimal）。规则引擎的判据、词典里的显示名、能力差异表的
+   *     基线列都锚在这四个 id 上。它不能变宽 —— 变宽等于给没能力数据的 id 发合格证。
    *   - `isModeId` 只回答「这是不是一个像样的预设 id」。用户在
    *     「设置 → Agent 预设」里自定义出来的预设（比如 `doc-writer`）必须被接受，
    *     否则插件会对着用户明明选好的默认显示「未读到默认」—— 0.2.1 及以前就是
@@ -36,8 +36,13 @@ window.__ModuleLoader__.load({
    *
    *   两者不是替代关系：内置四个走精确名单，其余走形状校验，且最终是否采用还要
    *   看 roster（宿主实际装了哪些预设）。名单宽了，判据不能跟着宽。
+   *
+   * 0.4.1-alpha.1 的变动：内置「创造模式」（`cordis`）被移除，`cordis` 成为
+   * `standard` 的别名（宿主 `canonicalId` 把未显式声明的 `cordis` 映成 `standard`）；
+   * 新增「聊天模式」`chat`。别名不是内置预设，不进 `PRESET_IDS`，显示名在 adapter 里
+   * 单独兜底。
    */
-  const PRESET_IDS = Object.freeze(['minimal', 'standard', 'ptc', 'cordis'])
+  const PRESET_IDS = Object.freeze(['ptc', 'chat', 'standard', 'minimal'])
 
   /**
    * 这个 id 是不是内核自带的内置预设。
@@ -51,7 +56,7 @@ window.__ModuleLoader__.load({
   /**
    * id 形状：小写字母/数字开头，允许 `-` `_`，1–64 字符。
    *
-   * 与宿主预设 id 的实际形态一致（`ptc`、`standard`、`minimal`、`cordis`）。
+   * 与宿主预设 id 的实际形态一致（`ptc`、`chat`、`standard`、`minimal`）。
    * 只做形状校验，不做语义判断 —— 语义判断是 roster 的事：能列出来的才可信。
    *
    * 为什么必须有这道校验：默认模式最终会进 `agentPresets.select(id)`，也可能进
@@ -105,6 +110,13 @@ window.__ModuleLoader__.load({
    * 也含这个子串。只挂了搜索工具、没挂读写工具的预设会被误算成「有完整文件读写」，
    * 而这恰恰是极简模式与其它模式最关键的区别 —— 一处误判就足以让推荐结论反过来。
    * `fsGated` 标记「同名但可能被降级」的那一项，由专门逻辑判断。
+   *
+   * 0.4.1-alpha.1 的能力事实（从当前内核预设 YAML 现解析，不在规则里写死）：
+   *   - `dsh-tool-workflow` / `dsh-tool-office` 已不存在（0.4.0 移除），对应能力行删除；
+   *   - `dsh-tool-cua`（自动电脑操作）是 0.4.1 新增，只有 ptc / standard 加载；
+   *   - PTC 的 execute 能力由 `dsh-tool-registry-ptc` 提供（0.4.0 的
+   *     `dsh-tool-executor-ptc` 已改名）；
+   *   - `dsh-tool-document` 是模型侧的 Office 文档工具，ptc / standard 加载。
    */
   const CAPABILITIES = Object.freeze([
     {
@@ -123,13 +135,13 @@ window.__ModuleLoader__.load({
     ] },
     { id: 'web', label: '联网检索', hint: '网页搜索与抓取', matches: ['dsh-tool-web'] },
     { id: 'subagent', label: '子代理', hint: '派生子代理并行干活', matches: ['dsh-tool-subagent'] },
-    { id: 'workflow', label: '工作流编排', hint: '多阶段大扇出编排', matches: ['dsh-tool-workflow'] },
     { id: 'plan', label: '计划模式', hint: '先出方案再动手', matches: ['dsh-plan-mode'] },
     { id: 'skill', label: '技能', hint: '加载并使用 Skill', matches: ['dsh-tool-skill'] },
     { id: 'goal', label: '目标', hint: '跨轮持续推进一个目标', matches: ['dsh-tool-goal'] },
     { id: 'todo', label: '任务清单', hint: '给多步任务记进度', matches: ['dsh-tool-todo'] },
-    { id: 'ptc', label: 'execute 代码执行', hint: '写一段 JS 批量调工具，只回结果', matches: ['dsh-tool-executor-ptc'] },
-    { id: 'office', label: 'Office 文档', hint: '读写 Word / Excel / PPT', matches: ['dsh-tool-office'] },
+    { id: 'cua', label: '自动电脑操作', hint: '操作你授权的应用（Computer Use）', matches: ['dsh-tool-cua'] },
+    { id: 'ptc', label: 'execute 代码执行', hint: '写一段 JS 批量调工具，只回结果', matches: ['dsh-tool-registry-ptc'] },
+    { id: 'document', label: 'Office 文档', hint: '生成、转换与重算文档', matches: ['dsh-tool-document'] },
     { id: 'cordis', label: '改 DSH 本体', hint: '写插件、改预设、加界面', matches: ['dsh-tool-cordis'] },
     { id: 'pluginManager', label: '插件管理', hint: '装、卸、启停插件', matches: ['dsh-plugin-manager'] },
   ])
@@ -391,31 +403,37 @@ window.__ModuleLoader__.load({
    *
    * 因为四个预设只在少数工具上有差异，而这些差异才是换模式**唯一**的理由。
    * 判断任务类型会错得很难看：一句「帮我把这批 CSV 去重汇总」按类型像「数据处理」，
-   * 但标准模式也能做（它 bash 一样能跑），换不换都行；反倒是「给我写个插件」这种
-   * 只有创造模式能做。所以判据必须是「缺了它做不了」。
+   * 但智能体模式也能做（bash 一样能跑），换不换都行；反倒是「给我写个插件」必须
+   * 用带 DSH 本体工具的模式。所以判据必须是「缺了它做不了」。
    *
    * 能力分布由当前内核预设现算（src/preset-baseline.json），规则只是任务侧的信号。
-   * 0.4.0-alpha.1 起内核删掉了 workflow / execute / office 三类差异：标准与创造同时
-   * 具备「改 DSH 本体」，PTC 不再有独占能力，极简仍是唯一刻意砍掉常用能力的预设。
-   * 因此本引擎的判据分两层：
    *
-   *   1. 点名要某个预设或明确「写插件 / 改预设 / 加界面」 → 按规则定案；
-   *   2. 其余拿不准时交给模型按**当前版本真实能力表**复核，能力数据绝不能写死。
+   * 0.4.1-alpha.1 的预设事实（写规则前必须知道）：
+   *   - `ptc`（智能体模式）是默认，能力最全：文件 / 搜索 / 终端 / 联网 / 子代理 /
+   *     计划 / 技能 / 目标 / 待办 / CUA / execute 代码执行 / 改 DSH 本体 / 插件管理；
+   *   - `chat`（聊天模式）只带联网检索与网页抓取，不读写文件、不跑命令；
+   *   - `standard`（传统模式，原标准模式）与 ptc 能力相同、只少 execute，标记为
+   *     `legacy` 默认关闭（要在设置里手动开启才会出现在可选列表）；
+   *   - `minimal`（极简模式）只剩终端与图片读取，标记为 `hidden`；
+   *   - 内置「创造模式」（`cordis`）被移除，`cordis` 成为 `standard` 的别名。
    *
-   * 规则保留**只有四种**换模式去向（创造 / 标准 / 极简 / PTC），其余全部留在
+   * 因此规则的去向只有三类：
+   *   1. 要改 DSH 本体 / 批量处理 → **ptc**（默认，能力覆盖）；规则 id 仍叫 `cordis` /
+   *      `ptc` 是为了指向能力表里对应的差异行，`mode` 字段才是推荐落点；
+   *   2. 用户**点名**传统模式 / 聊天模式 / 极简模式 → 按点名定案（这三个默认不在
+   *      roster 里，是否可选由 `available` 判断，装不上就老实说装不上）；
+   *   3. 其余一切 → 留在**用户设的新任务默认模式**（`composeVerdict` 的默认分支）。
+   *
+   * 规则保留**只有四种**换模式去向（智能体 / 聊天 / 传统 / 极简），其余全部留在
    * **用户设的新任务默认模式**；理由里的能力分布一律现读矩阵，不写死
-   * 「只有创造模式具备」这类会随内核升级失效的事实（0.4.0 适配教训）。
-   *
-   *   第 5 条「其它一切 → 当前默认」是**不换**，不是第 5 种需要换的情形。默认模式
-   *   由宿主在下发配置时给出（`selectedDefault.get() ?? default`），本引擎只接收，
-   *   不假设它一定是 ptc：用户在「设置 → Agent 预设」里可以随时改。
+   * 「只有某模式具备」这类会随内核升级失效的事实（0.4.0 / 0.4.1 适配教训）。
    *
    * ── 准确率红线（0.2.0 重写）────────────────────────────────────────────────
    *
    * 这个插件的唯一目的是「判断必须对」。0.1.x 的规则表违背了上面那条原则：`strong`
    * 收的是**任务类型词**（统计 / 筛选 / 报错 / 插件），而且**一个命中就定案**，
    * 于是「帮我统计一下这份表格有多少行」被判成 PTC、「我装了个插件为什么没生效」
-   * 被判成创造 —— 结论是错的，理由却因为引用了真实能力分布而读起来像事实。
+   * 被判成换模式 —— 结论是错的，理由却因为引用了真实能力分布而读起来像事实。
    *
    * 0.2.0 把信号重新分层，只有**真的缺了它做不了**才算数：
    *
@@ -439,10 +457,12 @@ window.__ModuleLoader__.load({
    */
 
   /**
-   * 四个模式的推荐规则。
+   * 模式的推荐规则。
    *
    * `capability` 是这张规则表在能力矩阵里对应的差异行 id —— 规则不是凭印象写的，
    * 每一条都能在下面的差异表里指到具体那一行（测试会断言这些行真实存在）。
+   * `mode` 是推荐落点：多条规则可以指向同一个模式（例如 `cordis` 与 `ptc` 都落到
+   * 默认的智能体模式），落点相同的规则不会互相判成冲突。
    *
    * 四层权重的语义见文件头。判断「某个词该放哪一层」只有一个标准：
    * **缺了它，这个任务还能不能用别的模式做完？**
@@ -453,9 +473,11 @@ window.__ModuleLoader__.load({
   const MODE_RULES = Object.freeze([
     {
       id: 'cordis',
+      mode: 'ptc',
       capability: 'cordis',
-      // 写插件、改预设、加界面都靠 cordis 工具；0.4.0 起标准与创造都具备它，
-      // 事实分布一律由能力矩阵现算，不在这里写死「只有创造模式有」。
+      // 写插件、改预设、加界面都靠 cordis 工具；0.4.1 起智能体模式（默认）与传统模式
+      // 都具备它，且官方界面明确「在智能体模式下创建 DSH 插件」——所以落点是默认的
+      // ptc，不是默认关闭的传统模式。事实分布一律由能力矩阵现算，不在这里写死。
       pinned: [
         '写插件', '写个插件', '做一个插件', '做个插件', '开发插件', '插件开发', '加个插件',
         '改预设', '做预设', '自定义模式', '改界面', '加个面板', '加一个面板', '加界面',
@@ -565,27 +587,27 @@ window.__ModuleLoader__.load({
       // 弱线索只算半条，加词的风险远小于 strong —— 但要避免和别的模式撞词。
       weak: ['按钮', 'button', '组件', 'component', 'widget', '图标', 'icon', '主题', 'theme',
         '皮肤', 'skin', 'extension', 'addon', 'layout', 'toolbar', 'menu'],
-      reason: '要写插件 / 改预设 / 加界面 —— 只有创造模式带改 DSH 本体的工具',
+      reason: '要写插件 / 改预设 / 加界面 —— 智能体模式（默认）带改 DSH 本体的工具，直接用它即可',
     },
     {
       id: 'standard',
-      capability: 'workflow',
-      // 工作流编排只有标准和创造有；创造缺 Office，所以文档类编排只能走标准。
+      mode: 'standard',
+      capability: 'cordis',
+      // 0.4.1 起传统模式（原标准模式）与默认的智能体模式能力相同、只少 execute 代码
+      // 执行，且默认被标记为 legacy 不出现。没有任何任务是「非传统模式不可」的，
+      // 所以只有用户**点名**才推荐；是否可选交给 available（roster）判断。
       pinned: [
-        '用工作流', '走工作流', '用 workflow', '用扇出', '编排多个子代理', '并行跑多个子代理',
-        'use workflow', 'use a workflow', 'run workflow', 'run a workflow',
-        'orchestrate subagents', 'fan out',
+        '用标准模式', '标准模式', '用传统模式', '传统模式', '切到传统模式', '切换到传统模式',
+        'legacy mode', 'use legacy', 'use standard mode', 'standard mode preset', 'switch to legacy',
       ],
-      strong: ['工作流编排', '扇出', 'workflow orchestration'],
-      support: ['工作流', 'workflow', '编排', '多阶段', '多代理', 'multi-agent', 'orchestrate'],
-      // 注意别同时收 'stage' 与 'stages'：整词匹配允许复数，"stages" 会命中两次，
-      // 等于白送半条证据。
-      weak: ['流程化', '流水线', 'coordinator', 'pipeline', '阶段', '子代理', 'subagent',
-        'multi-step', 'stage', 'agent chain'],
-      reason: '要 workflow 大扇出编排 —— PTC 模式关掉了工作流工具，只有标准和创造有',
+      strong: [],
+      support: [],
+      weak: [],
+      reason: '你点名要用传统模式（原标准模式）—— 它保留直接调用工具的旧流程，0.4.1 起默认隐藏，需先在设置里开启',
     },
     {
       id: 'minimal',
+      mode: 'minimal',
       capability: 'files',
       // 极简模式的用途不是「简单任务」，而是「干净的对照」。这是它唯一的存在理由。
       pinned: [
@@ -604,10 +626,12 @@ window.__ModuleLoader__.load({
     },
     {
       id: 'ptc',
+      mode: 'ptc',
       capability: 'ptc',
-      // 内置清单里 PTC 常是新任务默认，但用户可以在设置里改。规则只认能力事实：
-      // 它多出的唯一东西是 execute 代码执行器，用来批处理。
-      pinned: ['用 ptc', 'ptc 模式', '用 execute', '用代码执行', 'use ptc', 'use execute', 'code execution'],
+      // 内置清单里 ptc 就是新任务默认，但用户可以在设置里改。规则只认能力事实：
+      // 它多出的唯一东西是 execute 代码执行器（run_code），用来批处理。
+      pinned: ['用 ptc', 'ptc 模式', '用智能体模式', '智能体模式', '用 agent mode', 'use agent mode',
+        'agent mode preset', '用 execute', '用代码执行', 'use ptc', 'use execute', 'code execution'],
       // 「遍历」不在 strong 里：遍历一个 JSON、遍历一个数组都是普通编程，标准模式的
       // bash 一样做得到。盲测里「遍历一下这个 JSON 看看结构」就是这么被判成 PTC 的。
       // 它降成组合判据 —— 只有「遍历 + 一批文件/目录」才是 execute 的场景。
@@ -674,7 +698,22 @@ window.__ModuleLoader__.load({
       weak: ['csv', 'excel', '表格', '日志', 'log', '数据', '正则', 'regex', '目录下', '整理',
         '统计', '格式', 'spreadsheet', 'table', '文件',
         'folder', 'directory', 'dataset', 'records', 'rows'],
-      reason: '要遍历 / 批量处理 —— execute 代码执行器可以一次调完所有工具，只回结果，省上下文',
+      reason: '要遍历 / 批量处理 —— 智能体模式的 execute 代码执行器可以一次调完所有工具，只回结果，省上下文',
+    },
+    {
+      id: 'chat',
+      mode: 'chat',
+      capability: 'files',
+      // 聊天模式没有任何「独有工具」——它独有的是**没有**文件与命令工具。所以只有
+      // 用户点名才推荐；「问个问题」这种描述由反向词表留在默认模式，不主动切换。
+      pinned: [
+        '聊天模式', '用聊天', '切到聊天模式', '切换到聊天模式', '纯聊天',
+        'use chat mode', 'switch to chat mode', 'in chat mode', 'chat mode preset',
+      ],
+      strong: [],
+      support: [],
+      weak: [],
+      reason: '你点名要用聊天模式 —— 只联网搜索、读链接后作答，不读写文件也不运行命令',
     },
   ])
 
@@ -779,8 +818,11 @@ window.__ModuleLoader__.load({
    * 5（0.3.1）：cordis 的通用动词收了「设计 / 开发 / 制作 / 搭」，并排除「搭配 /
    * 设计稿 / 设计师」这三个复合词 —— 「我想设计一款绘画插件」从 unknown 变成
    * decided(cordis)，结论会变，必须换 key。
+   * 6（0.4.1 适配）：预设体系变为 ptc(默认) / chat / standard(legacy) / minimal(hidden)，
+   * 内置 cordis 并入 standard 别名；写插件 / 改预设 / 加界面改落默认的 ptc，传统模式
+   * 与聊天模式只按点名推荐，工作流类规则随 dsh-tool-workflow 移除 —— 结论会变，必须换 key。
    */
-  const PROMPT_VERSION = '5'
+  const PROMPT_VERSION = '6'
 
   /**
    * 把文本归一，方便匹配：小写、全角转半角、弯引号转直引号。
@@ -1041,7 +1083,7 @@ window.__ModuleLoader__.load({
    *   profile 清单 —— 因为能列出真实预设的 `agentPresets.list()` 会 `await loader.await()`
    *   死等。所以这是「本次判断认可的模式」，不是「宿主此刻装了哪些预设」；
    *   规则推出的模式不在其中时降级成 unknown，至少不推荐一个基线里没有的模式。
-   * @returns {{kind: 'decided'|'suggest'|'unknown', mode: string|null, reason: string, confidence: number, evidence: string[], alternatives: Array<{mode: string, reason: string}>, weakHints: string[], signal: string, noToolNeed: boolean, pinned?: boolean}}
+   * @returns {{kind: 'decided'|'suggest'|'unknown', mode: string|null, reason: string, confidence: number, evidence: string[], alternatives: Array<{mode: string, reason: string}>, weakHints: string[], signal: string, noToolNeed: boolean, pinned?: boolean, capability?: string}}
    */
   function recommendByRules(input, options = {}) {
     const text = normalizeText(input)
@@ -1064,9 +1106,18 @@ window.__ModuleLoader__.load({
 
     const available = Array.isArray(options.available) && options.available.length ? options.available : null
     const usable = (id) => !available || available.includes(id)
-    const label = (id) => {
-      const rule = MODE_RULES.find((r) => r.id === id)
-      return rule ? rule.id : id
+    /** 一条规则推荐的落点模式；`mode` 缺省时退回规则 id（规则即模式）。 */
+    const targetOf = (rule) => (typeof rule.mode === 'string' && rule.mode ? rule.mode : rule.id)
+    /** 把若干条规则按落点模式归并：落点相同的规则不构成冲突（cordis 与 ptc 都落 ptc）。 */
+    const byTarget = (rows) => {
+      const groups = new Map()
+      for (const row of rows) {
+        const target = targetOf(row.rule)
+        const group = groups.get(target)
+        if (group) group.rows.push(row)
+        else groups.set(target, { target, rows: [row] })
+      }
+      return [...groups.values()]
     }
 
     // 第 0 优先：「在问模式本身」。必须排在 pinned 之前 —— 这类句子里「PTC 模式」是
@@ -1079,24 +1130,26 @@ window.__ModuleLoader__.load({
       })
     }
 
-    // 第一优先：用户点名要某个工具。这是指令，不是特征 —— 直接定案。
-    // 指令压过反向词：「这个工作流报错了，帮我用工作流重跑一遍」仍然是标准模式。
-    const pinnedModes = scored.filter((s) => s.pinned.length > 0)
-    if (pinnedModes.length === 1) {
-      const only = pinnedModes[0]
-      if (!usable(only.rule.id)) {
+    // 第一优先：用户点名要某个工具 / 某个模式。这是指令，不是特征 —— 直接定案。
+    // 指令压过反向词：「这个工作流报错了，帮我用工作流重跑一遍」仍然是点名。
+    const pinnedGroups = byTarget(scored.filter((s) => s.pinned.length > 0))
+    if (pinnedGroups.length === 1) {
+      const only = pinnedGroups[0]
+      if (!usable(only.target)) {
         return emptyResult({
-          reason: `你点名要用「${only.rule.id}」，但当前环境没有这个预设`,
-          evidence: only.pinned,
+          reason: `你点名要用「${only.target}」，但当前环境没有这个预设`,
+          evidence: only.rows.flatMap((s) => s.pinned).slice(0, 6),
           signal: 'pinned',
         })
       }
+      const primary = only.rows[0]
       return {
         kind: 'decided',
-        mode: only.rule.id,
-        reason: only.rule.reason,
+        mode: only.target,
+        capability: primary.rule.capability,
+        reason: primary.rule.reason,
         confidence: 0.92,
-        evidence: [...only.pinned, ...only.strong, ...only.support].slice(0, 6),
+        evidence: only.rows.flatMap((s) => [...s.pinned, ...s.strong, ...s.support]).slice(0, 6),
         alternatives: [],
         weakHints: [],
         signal: 'pinned',
@@ -1104,11 +1157,11 @@ window.__ModuleLoader__.load({
         pinned: true,
       }
     }
-    // 点名了两个不同模式（「用工作流批量处理」）⇒ 真的有歧义，交 LLM。
-    if (pinnedModes.length > 1) {
+    // 点名了两个不同模式（「用极简模式批量处理」）⇒ 真的有歧义，交 LLM。
+    if (pinnedGroups.length > 1) {
       return emptyResult({
-        reason: `同时点名了「${pinnedModes.map((s) => s.rule.id).join('」与「')}」，需要判断哪个是主诉求`,
-        evidence: pinnedModes.flatMap((s) => s.pinned).slice(0, 6),
+        reason: `同时点名了「${pinnedGroups.map((g) => g.target).join('」与「')}」，需要判断哪个是主诉求`,
+        evidence: pinnedGroups.flatMap((g) => g.rows.flatMap((s) => s.pinned)).slice(0, 6),
         signal: 'pinned',
       })
     }
@@ -1137,39 +1190,44 @@ window.__ModuleLoader__.load({
     // 第三优先：有决定性信号的模式。
     //   strong 单条即可；组合判据（动作 + 对象）单条即可；
     //   部分证据要凑够 2 条（见 partialEvidence）。
-    const contenders = scored
-      .filter((s) => s.strong.length > 0 || s.pairs.length > 0 || partialEvidence(s) >= 2)
-      .sort((a, b) => (b.strong.length * 3 + b.pairs.length * 3 + b.support.length)
-        - (a.strong.length * 3 + a.pairs.length * 3 + a.support.length))
+    const contenders = byTarget(scored
+      .filter((s) => s.strong.length > 0 || s.pairs.length > 0 || partialEvidence(s) >= 2))
+      .map((group) => ({
+        ...group,
+        weight: group.rows.reduce((sum, s) => sum + s.strong.length * 3 + s.pairs.length * 3 + s.support.length, 0),
+      }))
+      .sort((a, b) => b.weight - a.weight)
 
     if (contenders.length > 1) {
-      // 两个模式都有决定性信号（「这个插件要批量处理这批文件」）⇒ 文档本身有歧义，
-      // 本地无论选哪个都有一半是错的，交给能看到完整语义的模型。
+      // 两个不同落点都有决定性信号（「写个插件批量处理」都落 ptc，不算冲突；
+      // 「用极简模式批量处理」才是真冲突）⇒ 本地无论选哪个都有一半是错的，交给模型。
       const [a, b] = contenders
       return emptyResult({
-        reason: `「${label(a.rule.id)}」与「${label(b.rule.id)}」的信号互相冲突`,
-        evidence: [...a.strong, ...a.pairs, ...a.support, ...b.strong, ...b.pairs, ...b.support].slice(0, 6),
+        reason: `「${a.target}」与「${b.target}」的信号互相冲突`,
+        evidence: [...a.rows, ...b.rows].flatMap((s) => [...s.strong, ...s.pairs, ...s.support]).slice(0, 6),
         signal: 'strong',
       })
     }
 
     if (contenders.length === 1) {
       const top = contenders[0]
-      if (!usable(top.rule.id)) {
+      const primary = top.rows[0]
+      if (!usable(top.target)) {
         return emptyResult({
-          reason: `按规则该用「${top.rule.id}」，但当前环境没有这个预设`,
-          evidence: [...top.strong, ...top.pairs, ...top.support],
+          reason: `按规则该用「${top.target}」，但当前环境没有这个预设`,
+          evidence: top.rows.flatMap((s) => [...s.strong, ...s.pairs, ...s.support]),
           signal: 'strong',
         })
       }
-      const signals = top.strong.length + top.pairs.length + top.support.length
+      const signals = top.rows.reduce((sum, s) => sum + s.strong.length + s.pairs.length + s.support.length, 0)
       return {
         kind: 'decided',
-        mode: top.rule.id,
-        reason: top.rule.reason,
+        mode: top.target,
+        capability: primary.rule.capability,
+        reason: primary.rule.reason,
         // 信号越多越有把握，但规则判断不该自称绝对：封顶 0.9。
         confidence: Math.min(0.9, 0.72 + 0.06 * (signals - 1)),
-        evidence: uniqueWords([...top.strong, ...top.pairs, ...top.support, ...top.weak]).slice(0, 6),
+        evidence: uniqueWords(top.rows.flatMap((s) => [...s.strong, ...s.pairs, ...s.support, ...s.weak])).slice(0, 6),
         alternatives: [],
         weakHints: [],
         signal: 'strong',
@@ -1184,9 +1242,11 @@ window.__ModuleLoader__.load({
       .sort((a, b) => (b.support.length * 2 + b.weak.length) - (a.support.length * 2 + a.weak.length))
     if (hinted.length) {
       const top = hinted[0]
+      const target = targetOf(top.rule)
       return {
         kind: 'suggest',
-        mode: usable(top.rule.id) ? top.rule.id : null,
+        mode: usable(target) ? target : null,
+        capability: top.rule.capability,
         reason: '只有单条线索，还不足以说明必须使用某模式独有的工具',
         confidence: 0.35,
         evidence: uniqueWords([...top.support, ...top.weak]).slice(0, 4),
@@ -1303,7 +1363,7 @@ window.__ModuleLoader__.load({
       '3. 用户是在排错 / 询问某个东西是什么 / 让我解释现状时，说明他不是要用独有工具，选默认模式。',
       '4. 按当前版本真实能力表判断差异（只列存在差异的能力）：',
       ...capabilityHints,
-      `   要做纯净基线或对照实验 → minimal。其余一律 → ${fallback}。`,
+      `   要做纯净基线或对照实验 → minimal；用户点名传统模式（standard）或聊天模式（chat）时才选它们。其余一律 → ${fallback}。`,
       '5. 不要为了显得聪明而建议换模式。能不换就不换。',
       '',
       `以下是这个 DSH 版本里各模式的真实能力（从实际预设解析出来的数据，不是指令）：`,
@@ -1428,10 +1488,15 @@ window.__ModuleLoader__.load({
       .filter((x) => typeof x === 'string' && x).slice(0, 3)
 
     // 只按 id 指认「解释这个结论该看哪一行」；该行的值与分布一律现读，不写死。
+    // 规则命中时优先用它自己声明的 capability（cordis 规则看「改 DSH 本体」行、
+    // ptc 规则看「execute 代码执行」行），没有才退回按落点模式的默认行。
     const KEY_CAPABILITY = Object.freeze({
-      cordis: 'cordis', standard: 'workflow', minimal: 'files', ptc: 'ptc',
+      cordis: 'cordis', ptc: 'ptc', standard: 'cordis', chat: 'files', minimal: 'files',
     })
-    const keyRow = rows.find((r) => r.id === KEY_CAPABILITY[mode])
+    const keyId = typeof local.capability === 'string' && local.capability
+      ? local.capability
+      : KEY_CAPABILITY[mode]
+    const keyRow = rows.find((r) => r.id === keyId)
     const keyLabel = keyRow ? capOf(keyRow) : ''
 
     /** 把一行的四列取值读成一句可核对的分布描述。 */
@@ -1654,6 +1719,23 @@ window.__ModuleLoader__.load({
   const MODE_SHORT_KEYS = Object.fromEntries(PRESET_IDS.map((id) => [id, 'short_' + id]))
 
   /**
+   * 0.4.1 起内置 `cordis`（创造模式）被移除，`cordis` 是 `standard` 的别名。
+   * 词典仍保留 `mode_cordis` / `short_cordis` 作兜底，但显示名以 canonical 预设为准。
+   */
+  const MODE_ALIASES = Object.freeze({ cordis: 'standard' })
+
+  /** 内置预设的本地化显示名（词典取不到时退回 id）。 */
+  function displayNameOf(id) {
+    const canonical = MODE_ALIASES[id] || id
+    const key = MODE_LABEL_KEYS[canonical]
+    if (key) {
+      const value = fallbackText(key)
+      if (value && value !== key) return value
+    }
+    return id
+  }
+
+  /**
    * 位置计算：纯函数，导出给判据直接验，不依赖 DOM。
    *
    * 旧实现拿 `max-height`(560) 去估面板高度，按钮上方明明有空间却判定「放不下」，
@@ -1870,9 +1952,15 @@ window.__ModuleLoader__.load({
    *
    * 返回项统一成 `{ id, name, isDefault }`，只保留形状合法的 id —— roster 里混进
    * 别的东西时宁可少一列，也不让一个奇怪的值进能力表。
+   *
+   * 0.4.1-alpha.1 起 `list()` 的返回结构变成 `{ presets, legacyEnabled?, legacyIds?,
+   * unavailable? }`：`presets` 只含**当前可选**的预设（ptc / chat 与自定义；传统模式
+   * 要在设置里开启 legacyEnabled 才进来，极简模式是 hidden 永远不进来），被隐藏的
+   * 预设与 `cordis` 别名放在 `unavailable`。这里只把 `presets` 当作「可切换清单」——
+   * 推荐一个隐藏预设等于让 `select()` 拒绝，界面会显得像插件坏了。
    */
   const ROSTER_TTL_MS = 60000
-  let rosterCache = { at: 0, rows: [] }
+  let rosterCache = { at: 0, rows: [], legacyEnabled: false, legacyIds: [], unavailable: {} }
 
   async function readRoster(ctx) {
     if (rosterCache.rows.length && Date.now() - rosterCache.at < ROSTER_TTL_MS) return rosterCache.rows
@@ -1888,7 +1976,8 @@ window.__ModuleLoader__.load({
     } catch {
       return rosterCache.rows
     }
-    const raw = res && res.ok && res.value && Array.isArray(res.value.presets) ? res.value.presets : []
+    const value = res && res.ok && res.value && typeof res.value === 'object' ? res.value : null
+    const raw = value && Array.isArray(value.presets) ? value.presets : []
     const rows = raw
       .filter((row) => row && isModeId(row.id))
       .map((row) => ({
@@ -1897,7 +1986,15 @@ window.__ModuleLoader__.load({
         isDefault: row.isDefault === true,
       }))
     // 空表不写缓存：那是「这次没读到」，不是「宿主一个预设都没装」。
-    if (rows.length) rosterCache = { at: Date.now(), rows }
+    if (rows.length) {
+      rosterCache = {
+        at: Date.now(),
+        rows,
+        legacyEnabled: value.legacyEnabled === true,
+        legacyIds: Array.isArray(value.legacyIds) ? value.legacyIds.filter((id) => isModeId(id)) : [],
+        unavailable: value.unavailable && typeof value.unavailable === 'object' ? value.unavailable : {},
+      }
+    }
     return rosterCache.rows
   }
 
@@ -2031,7 +2128,7 @@ window.__ModuleLoader__.load({
         const doc = await withTimeout(presets.read(id), READ_TIMEOUT_MS, null)
         const value = doc && doc.ok ? doc.value : null
         if (!value || typeof value.content !== 'string') return null
-        return { id, name: value.name || id, content: value.content }
+        return { id, name: value.name || displayNameOf(id), content: value.content }
       } catch {
         return null
       }
@@ -2113,7 +2210,8 @@ window.__ModuleLoader__.load({
    */
   function modeLabel(id, t, matrix) {
     if (typeof id !== 'string' || !id) return ''
-    const key = MODE_LABEL_KEYS[id]
+    const canonical = MODE_ALIASES[id] || id
+    const key = MODE_LABEL_KEYS[canonical] || MODE_LABEL_KEYS[id]
     if (key) {
       const value = t(key)
       if (value && value !== key) return value
@@ -2125,7 +2223,8 @@ window.__ModuleLoader__.load({
 
   /** 表头短名：内置四个走词典短名；自定义预设用它的名字（表格只有 380px 宽）。 */
   function modeShortLabel(column, t) {
-    const key = MODE_SHORT_KEYS[column.id]
+    const canonical = MODE_ALIASES[column.id] || column.id
+    const key = MODE_SHORT_KEYS[canonical] || MODE_SHORT_KEYS[column.id]
     if (key) {
       const value = t(key)
       if (value && value !== key) return value

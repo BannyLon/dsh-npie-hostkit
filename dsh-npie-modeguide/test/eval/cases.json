@@ -1,69 +1,69 @@
 [
   {
     "text": "写个插件，给侧栏加一个按钮",
-    "expect": "cordis",
+    "expect": "ptc",
     "lang": "zh",
-    "why": "点名要写插件：改 DSH 本体只有创造模式有"
+    "why": "点名要写插件：改 DSH 本体只有智能体模式有"
   },
   {
     "text": "帮我做一个插件，能导出当前会话",
-    "expect": "cordis",
+    "expect": "ptc",
     "lang": "zh",
     "why": "「做一个插件」是指令"
   },
   {
     "text": "我想自定义模式，把联网关掉",
-    "expect": "cordis",
+    "expect": "ptc",
     "lang": "zh",
     "why": "改预设属于 cordis"
   },
   {
     "text": "给输入框加个面板显示字数",
-    "expect": "cordis",
+    "expect": "ptc",
     "lang": "zh",
     "why": "加面板是改界面"
   },
   {
     "text": "write a plugin that adds a sidebar panel",
-    "expect": "cordis",
+    "expect": "ptc",
     "lang": "en",
     "why": "英文点名写插件"
   },
   {
     "text": "create a skill for reviewing my code",
-    "expect": "cordis",
+    "expect": "ptc",
     "lang": "en",
     "why": "英文点名建 skill"
   },
   {
     "text": "change the theme to dark purple",
-    "expect": "cordis",
+    "expect": "ptc",
     "lang": "en",
-    "why": "改主题只有创造模式能做"
+    "why": "改主题只有智能体模式能做"
   },
   {
     "text": "用工作流把这 200 个文件并行审一遍",
-    "expect": "standard",
+    "expect": "default",
     "lang": "zh",
-    "why": "点名用工作流：PTC 关掉了 workflow"
+    "why": "0.4.1 已移除工作流工具：子代理在默认的智能体模式里直接可用，不需要换模式"
   },
   {
     "text": "用 workflow 编排，两个子代理分工写和审",
-    "expect": "standard",
+    "expect": "default",
     "lang": "zh",
-    "why": "工作流编排是标准模式的独有能力"
+    "why": "0.4.1 已移除工作流工具：子代理在默认的智能体模式里直接可用，不需要换模式"
   },
   {
     "text": "run a workflow that fans out over these repos",
-    "expect": "standard",
+    "expect": "default",
     "lang": "en",
-    "why": "英文点名工作流"
+    "why": "0.4.1 已移除工作流工具：子代理在默认的智能体模式里直接可用，不需要换模式"
   },
   {
     "text": "这个任务要工作流编排：先调研再实现再回归",
-    "expect": "standard",
+    "expect": "default",
     "lang": "zh",
-    "why": "工作流编排（strong）"
+    "why": "0.4.1 已移除工作流工具：子代理在默认的智能体模式里直接可用，不需要换模式"
   },
   {
     "text": "做个纯净基线对照实验，看模型本身的表现",
@@ -153,7 +153,7 @@
     "text": "帮我统计一下这份表格有多少行",
     "expect": "default",
     "lang": "zh",
-    "why": "「统计」只是单条线索，标准模式的 bash 就够，不需要 execute"
+    "why": "「统计」只是单条线索，传统模式的 bash 就够，不需要 execute"
   },
   {
     "text": "帮我筛选一下这些日志里的报错",
@@ -183,13 +183,13 @@
     "text": "我装了个插件，为什么没生效？",
     "expect": "default",
     "lang": "zh",
-    "why": "「插件」不应把排错带去创造模式"
+    "why": "「插件」不应把排错带去智能体模式"
   },
   {
     "text": "这个 workflow 报错了，帮我看看",
     "expect": "default",
     "lang": "zh",
-    "why": "报错是排错语境，不是要编排"
+    "why": "0.4.1 已移除工作流工具：子代理在默认的智能体模式里直接可用，不需要换模式"
   },
   {
     "text": "这个面板怎么配置？",
@@ -207,7 +207,7 @@
     "text": "why does the workflow fail on the second step",
     "expect": "default",
     "lang": "en",
-    "why": "英文 why + fail"
+    "why": "0.4.1 已移除工作流工具：子代理在默认的智能体模式里直接可用，不需要换模式"
   },
   {
     "text": "帮我看看这个插件是干什么的",
@@ -225,7 +225,7 @@
     "text": "don't use workflow, just answer directly",
     "expect": "default",
     "lang": "en",
-    "why": "英文否定必须生效，否则会被当成点名工作流"
+    "why": "0.4.1 已移除工作流工具：子代理在默认的智能体模式里直接可用，不需要换模式"
   },
   {
     "text": "不要写插件，只改一个文案",
@@ -237,13 +237,13 @@
     "text": "别用工作流，直接做",
     "expect": "default",
     "lang": "zh",
-    "why": "否定窗口要覆盖「用工作流」的起始字"
+    "why": "0.4.1 已移除工作流工具：子代理在默认的智能体模式里直接可用，不需要换模式"
   },
   {
     "text": "don’t use workflow here",
     "expect": "default",
     "lang": "en",
-    "why": "弯引号也要能识别否定"
+    "why": "0.4.1 已移除工作流工具：子代理在默认的智能体模式里直接可用，不需要换模式"
   },
   {
     "text": "帮我把这段话润色得更正式一些",
@@ -315,7 +315,7 @@
     "text": "遍历一下这个 JSON 看看结构",
     "expect": "default",
     "lang": "zh",
-    "why": "遍历单个对象是普通编程，标准模式的 bash 就够（盲测抓到的误判）"
+    "why": "遍历单个对象是普通编程，传统模式的 bash 就够（盲测抓到的误判）"
   },
   {
     "text": "给我解释下这段代码是怎么遍历数组的",
@@ -373,13 +373,13 @@
   },
   {
     "text": "我想让侧栏默认折叠",
-    "expect": "cordis",
+    "expect": "ptc",
     "lang": "zh",
     "why": "「让 + 侧栏」也是改界面，动词表不能只有加 / 改"
   },
   {
     "text": "给这个按钮换个颜色",
-    "expect": "cordis",
+    "expect": "ptc",
     "lang": "zh",
     "why": "「换 + 按钮」同上"
   },
@@ -393,7 +393,7 @@
     "text": "给这个网页加一个返回顶部按钮",
     "expect": "default",
     "lang": "zh",
-    "why": "网页里的按钮不是 DSH 本体，改前端代码标准模式就够"
+    "why": "网页里的按钮不是 DSH 本体，改前端代码传统模式就够"
   },
   {
     "text": "用 react 写一个可折叠侧栏组件",
@@ -403,7 +403,7 @@
   },
   {
     "text": "写个插件，给页面加个按钮",
-    "expect": "cordis",
+    "expect": "ptc",
     "lang": "zh",
     "why": "反向对照：句中有「插件」说明确实是 DSH 语境，网页排除不该生效"
   }

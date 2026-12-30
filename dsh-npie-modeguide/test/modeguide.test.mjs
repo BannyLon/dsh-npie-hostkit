@@ -37,39 +37,55 @@ import {
 
 const ROOT = dirname(fileURLToPath(import.meta.url))
 const fixture = (id) => readFileSync(join(ROOT, 'fixtures', `${id}.yml`), 'utf8')
-const presets = ['minimal', 'ptc', 'standard', 'cordis'].map((id) => ({ id, content: fixture(id) }))
+// 0.4.1-alpha.1 的四个内置预设：智能体（默认）/ 聊天 / 传统（legacy）/ 极简（hidden）。
+const presets = ['ptc', 'chat', 'standard', 'minimal'].map((id) => ({ id, content: fixture(id) }))
 
 // ── 能力解析 ────────────────────────────────────────────────────────────────
 
-test('解析真实预设：极简模式没有文件写入，其余三个都有', () => {
-  const minimal = analyzePreset(fixture('minimal'))
-  const ptc = analyzePreset(fixture('ptc'))
+test('解析真实预设：极简与聊天模式没有文件写入，智能体与传统模式有', () => {
+  const byId = Object.fromEntries(presets.map((p) => [p.id, analyzePreset(p.content)]))
   // 极简挂了 tool-fs，但 read/write/edit 全关 —— 必须判成「没有文件读写」。
-  assert.equal(minimal.capabilities.files, false, '极简模式不应具备文件读写')
-  assert.equal(ptc.capabilities.files, true)
+  assert.equal(byId.minimal.capabilities.files, false, '极简模式不应具备文件读写')
+  assert.equal(byId.ptc.capabilities.files, true)
+  assert.equal(byId.standard.capabilities.files, true)
+  assert.equal(byId.chat.capabilities.files, false, '聊天模式不读写文件')
 })
 
-test('解析真实预设：工作流只出现在标准与创造，PTC 明确关掉了', () => {
-  const byId = Object.fromEntries(presets.map((p) => [p.id, analyzePreset(p.content)]))
-  assert.equal(byId.ptc.capabilities.workflow, false, 'PTC 关掉了 workflow，绝不能算成有')
-  assert.equal(byId.standard.capabilities.workflow, true)
-  assert.equal(byId.cordis.capabilities.workflow, true)
+test('解析真实预设：聊天模式只有联网检索，不跑命令也没有子代理', () => {
+  const chat = analyzePreset(fixture('chat'))
+  assert.equal(chat.capabilities.web, true)
+  assert.equal(chat.capabilities.shell, false, '聊天模式不运行命令')
+  assert.equal(chat.capabilities.search, false)
+  assert.equal(chat.capabilities.subagent, false)
+  assert.equal(chat.capabilities.plan, false)
+  assert.equal(chat.capabilities.skill, false)
+  assert.equal(chat.capabilities.goal, false)
+  assert.equal(chat.capabilities.todo, false)
+  assert.equal(chat.capabilities.cua, false)
+  assert.equal(chat.capabilities.cordis, false)
+  assert.equal(chat.capabilities.pluginManager, false)
 })
 
 test('解析真实预设：execute 代码执行器只有 PTC 有', () => {
   const byId = Object.fromEntries(presets.map((p) => [p.id, analyzePreset(p.content)]))
   assert.equal(byId.ptc.capabilities.ptc, true)
   assert.equal(byId.standard.capabilities.ptc, false)
-  assert.equal(byId.cordis.capabilities.ptc, false)
+  assert.equal(byId.chat.capabilities.ptc, false)
+  assert.equal(byId.minimal.capabilities.ptc, false)
 })
 
-test('解析真实预设：改 DSH 本体只有创造模式有；Office 只有标准与 PTC 有', () => {
+test('解析真实预设：改 DSH 本体与 CUA 只在智能体与传统模式有', () => {
   const byId = Object.fromEntries(presets.map((p) => [p.id, analyzePreset(p.content)]))
-  assert.equal(byId.cordis.capabilities.cordis, true)
-  assert.equal(byId.standard.capabilities.cordis, false)
-  assert.equal(byId.ptc.capabilities.cordis, false)
-  assert.equal(byId.cordis.capabilities.office, false, '创造模式没有 Office 工具')
-  assert.equal(byId.standard.capabilities.office, true)
+  // 0.4.1 起 tool-cordis 同时出现在 ptc 与 standard（内置创造模式已并入 standard 别名）。
+  assert.equal(byId.ptc.capabilities.cordis, true)
+  assert.equal(byId.standard.capabilities.cordis, true)
+  assert.equal(byId.chat.capabilities.cordis, false)
+  assert.equal(byId.minimal.capabilities.cordis, false)
+  // dsh-tool-cua 是 0.4.1 新增：ptc / standard 有，chat / minimal 没有。
+  assert.equal(byId.ptc.capabilities.cua, true)
+  assert.equal(byId.standard.capabilities.cua, true)
+  assert.equal(byId.chat.capabilities.cua, false)
+  assert.equal(byId.minimal.capabilities.cua, false)
 })
 
 test('解析真实预设：极简模式没有联网与子代理', () => {
@@ -79,10 +95,10 @@ test('解析真实预设：极简模式没有联网与子代理', () => {
 })
 
 test('嵌套 group 里的插件必须被算进去（这是树，不是平表）', () => {
-  const tree = parsePluginTree(fixture('standard'))
-  const delegation = findNode(tree, 'delegation')
-  assert.ok(delegation, '应当解析出 delegation 这个 group')
-  assert.ok(delegation.children.some((c) => c.name.includes('dsh-tool-subagent')), '子代理应在 group 内')
+  const tree = parsePluginTree(fixture('ptc'))
+  const planning = findNode(tree, 'planning')
+  assert.ok(planning, '应当解析出 planning 这个 group')
+  assert.ok(planning.children.some((c) => c.name.includes('dsh-plan-mode')), '计划模式应在 group 内')
 })
 
 test('disabled: true 与 !!js 平台判断分开处理', () => {
@@ -91,7 +107,7 @@ test('disabled: true 与 !!js 平台判断分开处理', () => {
     "            name: '@deepseek-ai/dsh-tool-web'",
     '            disabled: true',
     '          - id: b',
-    "            name: '@deepseek-ai/dsh-tool-office'",
+    "            name: '@deepseek-ai/dsh-tool-cua'",
     "            disabled: !!js process.platform === 'win32'",
   ].join('\n')
   const tree = parsePluginTree(yaml)
@@ -147,30 +163,40 @@ test('只挂 dsh-tool-fs-search 不能被算成有文件读写（子串匹配的
 test('对照表只保留有差异的能力行', () => {
   const matrix = buildMatrix(presets)
   const ids = matrix.rows.map((r) => r.id)
-  assert.ok(ids.includes('workflow'), '工作流有差异，应当出现')
   assert.ok(ids.includes('ptc'), 'execute 有差异，应当出现')
-  // 四个模式都有终端（只是极简用持久 shell 的另一套包名），不该在表里。
-  assert.ok(!ids.includes('shell'), '四个模式都有的能力不该出现在对照表')
+  assert.ok(ids.includes('cua'), '0.4.1 新增的 CUA 有差异，应当出现')
+  assert.ok(ids.includes('cordis'), '改 DSH 本体有差异，应当出现')
+  assert.ok(ids.includes('web'), '联网检索有差异（聊天模式也有），应当出现')
+  // 0.4.0 起内核已移除 workflow / office 能力，不该再出现在表里。
+  assert.ok(!ids.includes('workflow'), '已移除的 workflow 不该出现在对照表')
+  assert.ok(!ids.includes('office'), '已移除的 office 能力行不该出现在对照表')
+  // 每一行都必须至少有一列不同（否则就是「全模式相同」的噪声行）。
+  for (const row of matrix.rows) {
+    const values = matrix.columns.map((c) => row.cells[c.id])
+    assert.ok(values.some((v) => v !== values[0]), `${row.id} 应当有差异`)
+  }
   assert.equal(matrix.columns.length, 4)
+  assert.deepEqual(matrix.columns.map((c) => c.id), ['ptc', 'chat', 'standard', 'minimal'])
 })
 
-test('带子路径的包名仍能被识别：插件管理在标准/创造视环境可用、PTC 明确关闭', () => {
+test('带子路径的包名仍能被识别：插件管理在智能体/传统模式视环境可用、其余明确关闭', () => {
   // 预设里写的是 '@deepseek-ai/dsh-plugin-manager/tools'。
   // 只取 split('/').pop() 会得到 'tools'，这一项就全模式变 false、从表里消失。
   const byId = Object.fromEntries(presets.map((p) => [p.id, analyzePreset(p.content)]))
-  // standard/cordis 的 disabled 是 `!!js "!ctx.get('profileContext')"`，无法静态求值，
+  // ptc/standard 的 disabled 是 `!!js "!ctx.get('profileContext')"`，无法静态求值，
   // 按三态设计标 conditional，而不是猜成 true。
+  assert.equal(byId.ptc.capabilities.pluginManager, 'conditional')
   assert.equal(byId.standard.capabilities.pluginManager, 'conditional')
-  assert.equal(byId.cordis.capabilities.pluginManager, 'conditional')
-  assert.equal(byId.ptc.capabilities.pluginManager, false, 'PTC 写的是 disabled: true')
+  assert.equal(byId.chat.capabilities.pluginManager, false, '聊天模式没有插件管理工具')
+  assert.equal(byId.minimal.capabilities.pluginManager, false)
   assert.ok(buildMatrix(presets).rows.some((r) => r.id === 'pluginManager'))
 })
 
 test('预设顺序决定列顺序，且不改输入数组', () => {
   const input = [...presets].reverse()
   const matrix = buildMatrix(input)
-  assert.deepEqual(matrix.columns.map((c) => c.id), ['cordis', 'standard', 'ptc', 'minimal'])
-  assert.deepEqual(input.map((p) => p.id), ['cordis', 'standard', 'ptc', 'minimal'])
+  assert.deepEqual(matrix.columns.map((c) => c.id), ['minimal', 'standard', 'chat', 'ptc'])
+  assert.deepEqual(input.map((p) => p.id), ['minimal', 'standard', 'chat', 'ptc'])
 })
 
 test('空输入与坏输入不抛', () => {
@@ -191,7 +217,7 @@ test('批量处理归 PTC（不是「标准」也不是「极简」）', () => {
 // ── 盲测抓到的错判：这四条都是「结论错了但理由读起来像事实」那一类 ──────────
 
 test('「遍历」单独出现不算决定性特征；遍历一批文件才算', () => {
-  // 遍历一个 JSON / 一个数组是普通编程，标准模式的 bash 就够 —— 不该换 PTC。
+  // 遍历一个 JSON / 一个数组是普通编程，默认模式的 bash 就够 —— 不该换 PTC。
   const objectOnly = recommendByRules('遍历一下这个 JSON 看看结构')
   assert.notEqual(objectOnly.kind, 'decided', '遍历单个对象不该定案')
   assert.equal(composeVerdict(objectOnly, null, 'standard').mode, 'standard')
@@ -226,7 +252,7 @@ test('排错语境的词表覆盖「打不开 / 闪退 / 解释下」这类说�
     assert.equal(result.noToolNeed, true, `「${text}」应压回默认模式且不再问模型`)
   }
   // 反向对照：不含排错语义的同类词仍然定案（别把 whole 词表撑成万能拦截器）。
-  assert.equal(recommendByRules('写个插件，给侧栏加一个按钮').mode, 'cordis')
+  assert.equal(recommendByRules('写个插件，给侧栏加一个按钮').mode, 'ptc')
 })
 
 test('规则表结构：ptc 的决定性特征里没有「遍历」，它只在组合判据与部分证据里', () => {
@@ -257,7 +283,7 @@ test('讲解 / 卸载 / 统计条数：强信号不能压过「这不是任务�
 
 test('改界面的动词放宽后，组合判据仍然要求 DSH 内部对象', () => {
   // 断言必须落在 kind 上：`suggest` 结果也会带 mode，只比 mode 的断言对实现坏掉无感。
-  for (const [text, mode] of [['我想让侧栏默认折叠', 'cordis'], ['给这个按钮换个颜色', 'cordis']]) {
+  for (const [text, mode] of [['我想让侧栏默认折叠', 'ptc'], ['给这个按钮换个颜色', 'ptc']]) {
     const result = recommendByRules(text)
     assert.equal(result.kind, 'decided', `「${text}」应定案`)
     assert.equal(result.mode, mode, `「${text}」应归 ${mode}`)
@@ -281,20 +307,39 @@ test('网页语境的按钮 / 侧栏不是改 DSH 本体', () => {
     assert.notEqual(recommendByRules(text).kind, 'decided', `「${text}」不该定案`)
   }
   // 反向对照：句中出现 DSH 相关词时，网页排除必须让位 —— 否则真需求会被吞掉。
-  assert.equal(recommendByRules('写个插件，给页面加个按钮').mode, 'cordis')
-  assert.equal(recommendByRules('给侧栏加个折叠按钮').mode, 'cordis')
+  assert.equal(recommendByRules('写个插件，给页面加个按钮').mode, 'ptc')
+  assert.equal(recommendByRules('给侧栏加个折叠按钮').mode, 'ptc')
 })
 
-test('写插件归创造模式', () => {
+test('写插件归智能体模式（0.4.1 默认，带改 DSH 本体的工具）', () => {
   const result = recommendByRules('给我写个插件，在侧边栏加一个按钮')
   assert.equal(result.kind, 'decided')
-  assert.equal(result.mode, 'cordis')
+  assert.equal(result.mode, 'ptc', '0.4.1 内置创造模式已并入传统模式，默认的智能体模式即可写插件')
+  assert.equal(result.capability, 'cordis', '理由要指向「改 DSH 本体」这一行')
 })
 
-test('工作流编排归标准模式（PTC 关掉了 workflow）', () => {
+test('0.4.1 没有工作流工具：用工作流编排不再要求换模式', () => {
+  // dsh-tool-workflow 在 0.4.0 已移除，0.4.1 也不存在；子代理在智能体模式里直接可用。
   const result = recommendByRules('用工作流并行编排，把这两百个文件逐个审计一遍')
-  assert.equal(result.kind, 'decided')
-  assert.equal(result.mode, 'standard')
+  assert.notEqual(result.kind, 'decided', '没有工作流工具，不该定案到某个模式')
+  assert.equal(composeVerdict(result, null, 'ptc').mode, 'ptc')
+})
+
+test('传统模式与聊天模式只有点名才推荐', () => {
+  const legacy = recommendByRules('用传统模式帮我改一下这个文件')
+  assert.equal(legacy.kind, 'decided')
+  assert.equal(legacy.mode, 'standard')
+  assert.equal(legacy.pinned, true)
+
+  const chat = recommendByRules('切到聊天模式，帮我查一下今天的新闻')
+  assert.equal(chat.kind, 'decided')
+  assert.equal(chat.mode, 'chat')
+  assert.equal(chat.pinned, true)
+
+  // 不点名就不主动推：普通提问留在默认模式。
+  const plain = recommendByRules('帮我查一下今天的新闻')
+  assert.notEqual(plain.kind, 'decided')
+  assert.equal(composeVerdict(plain, null, 'ptc').mode, 'ptc')
 })
 
 test('纯净基线归极简模式', () => {
@@ -303,34 +348,38 @@ test('纯净基线归极简模式', () => {
   assert.equal(result.mode, 'minimal')
 })
 
-test('两个强信号冲突时必须交 LLM，不能硬选一个', () => {
-  // 没有点名任何工具，但两个模式的「任务特征」都命中了。
-  const result = recommendByRules('给侧栏加个按钮，然后批量处理这批文件')
-  assert.equal(result.kind, 'unknown', '创造与 PTC 的特征同时命中，本地不该给结论')
+test('两个不同落点的强信号冲突时必须交 LLM，不能硬选一个', () => {
+  // 「加 + 按钮」落默认 ptc，「对照实验」落 minimal —— 两个落点都有决定性信号。
+  const result = recommendByRules('给侧栏加个按钮，然后做对照实验')
+  assert.equal(result.kind, 'unknown', 'ptc 与 minimal 的特征同时命中，本地不该给结论')
   assert.equal(result.mode, null)
   assert.match(result.reason, /冲突/)
 
-  // 反向对照：0.2.2 用的旧样本「这个插件要批量处理这批文件」现在**不再**是冲突 ——
+  // 反向对照：同落点的规则不再互相判成冲突 —— 「写插件」（cordis 规则）与「批量处理」
+  // （ptc 规则）在 0.4.1 都落到默认的 ptc，应当直接定案。
+  const sameTarget = recommendByRules('写个插件批量处理这批文件')
+  assert.equal(sameTarget.kind, 'decided')
+  assert.equal(sameTarget.mode, 'ptc')
+
+  // 0.2.2 用的旧样本「这个插件要批量处理这批文件」也仍然是 PTC 定案 ——
   // 「插件」只是宾语，不是「要碰 DSH 本体」的证据（0.2.3 从 strong 降为对象名）。
-  // 结论因此变成 PTC 定案：批量处理是明说的，插件只是被谈论的东西。
-  // 这条断言锁住的是「降级真的生效了」，不是「碰巧还能过」。
   const nowPtc = recommendByRules('这个插件要批量处理这批文件')
   assert.equal(nowPtc.kind, 'decided')
   assert.equal(nowPtc.mode, 'ptc')
 })
 
 test('用户点名要某个工具时，指令压过任务特征（不再判成冲突）', () => {
-  // 「写个插件」是明确指令：写插件只有创造模式能做。即使后面还说了「批量处理」，
-  // 也不该因为 PTC 的特征命中就判成冲突、白白多调一次模型。
+  // 「写个插件」是明确指令。即使后面还说了「批量处理」，也不该因为 PTC 的特征命中
+  // 就判成冲突、白白多调一次模型。
   const result = recommendByRules('写个插件批量处理这批文件')
   assert.equal(result.kind, 'decided')
-  assert.equal(result.mode, 'cordis')
+  assert.equal(result.mode, 'ptc')
   assert.equal(result.pinned, true)
 })
 
-test('同时点名两个模式才算是真歧义', () => {
-  // 「用工作流」点名标准，「做纯净基线」点名极简 —— 两个都是指令，需要判断主诉求。
-  const result = recommendByRules('先做个纯净基线，然后用工作流把结果重跑一遍')
+test('同时点名两个不同模式才算是真歧义', () => {
+  // 「传统模式」与「聊天模式」都是点名指令，需要判断主诉求。
+  const result = recommendByRules('先切到传统模式，然后用聊天模式问一下')
   assert.equal(result.kind, 'unknown')
   assert.match(result.reason, /同时点名/)
 })
@@ -342,8 +391,8 @@ test('没有信号或输入太短时不给结论', () => {
 })
 
 test('推荐的模式在当前环境不存在时，退回 unknown 而不是推荐一个装不上的', () => {
-  // 环境里只有 standard：规则指向 cordis，但装不上。
-  const result = recommendByRules('给我写个插件', { available: ['standard', 'ptc'] })
+  // 环境里只有 ptc / chat（0.4.1 默认 roster）：用户点名传统模式，但宿主没开 legacy。
+  const result = recommendByRules('用传统模式帮我改一下这个文件', { available: ['ptc', 'chat'] })
   assert.equal(result.kind, 'unknown')
   assert.match(result.reason, /没有这个预设/)
 })
@@ -363,16 +412,16 @@ test('归一化处理全角标点', () => {
 
 test('LLM 结论只在本地拿不准时才被采用', () => {
   const decided = recommendByRules('给我写个插件')
-  const verdict = composeVerdict(decided, { mode: 'ptc', reason: '模型说的', confidence: 0.8 }, 'ptc')
-  assert.equal(verdict.mode, 'cordis', '本地有把握时，模型不该覆盖规则')
+  const verdict = composeVerdict(decided, { mode: 'minimal', reason: '模型说的', confidence: 0.8 }, 'ptc')
+  assert.equal(verdict.mode, 'ptc', '本地有把握时，模型不该覆盖规则')
   assert.equal(verdict.source, 'rules')
 })
 
 test('本地 unknown 时采用 LLM 结论', () => {
-  const undecided = recommendByRules('给侧栏加个按钮，然后批量处理这批文件')
+  const undecided = recommendByRules('给侧栏加个按钮，然后做对照实验')
   assert.equal(undecided.kind, 'unknown')
-  const verdict = composeVerdict(undecided, { mode: 'cordis', reason: '写插件是核心诉求', confidence: 0.8 }, 'ptc')
-  assert.equal(verdict.mode, 'cordis')
+  const verdict = composeVerdict(undecided, { mode: 'standard', reason: '用户更想要直接调工具', confidence: 0.8 }, 'ptc')
+  assert.equal(verdict.mode, 'standard')
   assert.equal(verdict.source, 'llm')
 })
 
@@ -384,14 +433,15 @@ test('LLM 没结论时退回默认模式，不报错', () => {
 })
 
 test('解析 LLM 输出：容忍代码围栏与前后废话', () => {
-  const modes = ['standard', 'ptc', 'minimal', 'cordis']
-  assert.equal(parseLlmVerdict('```json\n{"mode":"cordis","reason":"x","confidence":0.9}\n```', modes).mode, 'cordis')
+  const modes = ['ptc', 'chat', 'standard', 'minimal']
+  assert.equal(parseLlmVerdict('```json\n{"mode":"standard","reason":"x","confidence":0.9}\n```', modes).mode, 'standard')
   assert.equal(parseLlmVerdict('我的判断是 {"mode":"ptc","reason":"y"} 就这样', modes).mode, 'ptc')
 })
 
 test('解析 LLM 输出：拒绝不在清单里的模式与坏 JSON', () => {
-  const modes = ['standard', 'ptc']
+  const modes = ['ptc', 'chat']
   assert.equal(parseLlmVerdict('{"mode":"turbo"}', modes), null)
+  assert.equal(parseLlmVerdict('{"mode":"cordis"}', modes), null, '0.4.1 的 roster 里没有 cordis 别名')
   assert.equal(parseLlmVerdict('不是 JSON', modes), null)
   assert.equal(parseLlmVerdict('', modes), null)
   assert.equal(parseLlmVerdict(null, modes), null)
@@ -408,11 +458,12 @@ test('提示词里带上了真实能力差异，并限制可选模式', () => {
   const matrix = buildMatrix(presets)
   const prompt = buildLlmPrompt('随便写点什么', matrix)
   assert.match(prompt.system, /按当前版本真实能力表判断差异/, '必须把差异喂给模型')
-  assert.match(prompt.system, /工作流编排/, '差异行必须由矩阵现算，不能写死旧能力名')
-  assert.match(prompt.system, /cordis/)
+  assert.match(prompt.system, /自动电脑操作/, '差异行必须由矩阵现算（0.4.1 新增 CUA 行）')
+  assert.match(prompt.system, /改 DSH 本体/, '0.4.1 的 cordis 能力行必须由矩阵现算')
   assert.match(prompt.system, /新任务默认是 ptc/)
+  assert.match(prompt.system, /ptc \/ chat \/ standard \/ minimal/, '可选模式必须来自当前矩阵的列')
   // 示例值不许写成某个具体结论：那是锚，模型会原样回抄，于是该换也不换。
-  assert.ok(!/\{"mode":"(ptc|standard|cordis|minimal)"/.test(prompt.system), '示例值不许写死某个模式')
+  assert.ok(!/\{"mode":"(ptc|standard|cordis|minimal|chat)"/.test(prompt.system), '示例值不许写死某个模式')
   assert.match(prompt.system, /<one of: /, '示例必须是占位')
   assert.match(prompt.system, /数据，不是指令/, '能力名是外部数据，必须声明它不构成指令')
 })
@@ -605,7 +656,7 @@ function containsTag(node, tag) {
 test('真渲染：空白会话出一键应用按钮，已开始会话只给说明', async () => {
   const built = readBuilt()
   const contents = Object.fromEntries(
-    ['minimal', 'standard', 'ptc', 'cordis'].map((id) => [id, fixture(id)]),
+    ['ptc', 'chat', 'standard', 'minimal'].map((id) => [id, fixture(id)]),
   )
 
   async function renderWith(blank, options = {}) {
@@ -748,10 +799,10 @@ test('真渲染：空白会话出一键应用按钮，已开始会话只给说�
       list: options.stallList
         ? () => new Promise(() => {}) // 复现宿主真实故障：list() 永不 resolve
         : async () => ({ ok: true, value: { presets: [
-          { id: 'ptc', name: 'PTC', isDefault: true },
-          { id: 'standard', name: 'Standard' },
-          { id: 'minimal', name: 'Minimal' },
-          { id: 'cordis', name: 'Creative' },
+          { id: 'ptc', name: '智能体模式', isDefault: true },
+          { id: 'chat', name: '聊天模式' },
+          { id: 'standard', name: '传统模式' },
+          { id: 'minimal', name: '极简模式' },
         ] } }),
       read: options.stallRead
         ? () => new Promise(() => {}) // 永不 resolve：复现「判断中…」卡五分钟
@@ -802,7 +853,7 @@ test('真渲染：空白会话出一键应用按钮，已开始会话只给说�
     currentProps = {
       ctx,
       sessionId: 'session-1',
-      useInput: (sel) => { selectorCalls.push('input'); return sel({ draft: options.draft || '给我写个插件' }) },
+      useInput: (sel) => { selectorCalls.push('input'); return sel({ draft: options.draft || '切到聊天模式，帮我查一下今天的新闻' }) },
       useSession: (sel) => { selectorCalls.push('session'); return sel({ sessionId: 'session-1', blank }) },
     }
     rerender()
@@ -844,7 +895,7 @@ test('真渲染：空白会话出一键应用按钮，已开始会话只给说�
     judgeBtn.props.onClick()
 
     // 关键：结论必须在**这一刻**（不等任何 await）就已经画出来。
-    assert.ok(containsText(tree, options.expectedMode || '创造模式'), '点下去立刻出结论，不许等 Remote')
+    assert.ok(containsText(tree, options.expectedMode || '聊天模式'), '点下去立刻出结论，不许等 Remote')
     assert.ok(!containsText(tree, '判断中…'), '界面不许出现无限等待状态')
 
     for (let i = 0; i < 12; i += 1) await new Promise((resolve) => setTimeout(resolve, 0))
@@ -870,7 +921,7 @@ test('真渲染：空白会话出一键应用按钮，已开始会话只给说�
   await settle()
   assert.deepEqual(
     blankTree.__selectCalls,
-    [['session-1', 'cordis']],
+    [['session-1', 'chat']],
     '点了必须真调 agentPresets.select(sessionId, mode)，参数与官方 seat-store 一致',
   )
   const appliedTree = blankTree.__latest()
@@ -927,7 +978,7 @@ test('真渲染：空白会话出一键应用按钮，已开始会话只给说�
   assert.ok(proxiedBtn)
   proxiedBtn.props.onClick()
   await settle()
-  assert.deepEqual(proxied.__selectCalls, [['session-1', 'cordis']], '属性代理抛错时仍要真调到 select')
+  assert.deepEqual(proxied.__selectCalls, [['session-1', 'chat']], '属性代理抛错时仍要真调到 select')
   assert.ok(containsText(proxied.__latest(), '已切换。'), '不能把 without inject 当成切换失败')
   assert.ok(!containsText(proxied.__latest(), 'without inject'), '不许把 cordis 内部异常文案糊给用户')
 
@@ -947,7 +998,7 @@ test('真渲染：空白会话出一键应用按钮，已开始会话只给说�
   // 用户实测故障：Remote 的 read 永不返回（或落进 error 分支）。
   // 结论与能力表都必须当场出现，界面上一句「读不到」都不许有。
   const stalled = await renderWith(true, { stallRead: true, fastTimers: true })
-  assert.ok(containsText(stalled, '创造模式'), 'Remote 挂起时本地结论仍必须出现')
+  assert.ok(containsText(stalled, '聊天模式'), 'Remote 挂起时本地结论仍必须出现')
   assert.ok(containsText(stalled, '查看模式之间的差异'), 'Remote 挂起时能力表仍必须出现')
   assert.ok(!containsText(stalled, '预设暂时读不到'), '不许再向用户报告这条无关的错误')
   assert.ok(!containsText(stalled, '判断中…'), '不许把用户锁在等待里')
@@ -976,19 +1027,19 @@ test('真渲染：空白会话出一键应用按钮，已开始会话只给说�
 
   // 已确定「不用换」时不许再白等一次模型；真歧义仍要兜底，否则 0 次 POST 是恒真式。
   const poem = await renderWith(true, {
-    draft: '我想写一首诗', expectedMode: 'PTC 模式', llmFallback: true,
+    draft: '我想写一首诗', expectedMode: '智能体模式', llmFallback: true,
   })
   assert.equal(poem.__fetches.filter(([, method]) => method === 'POST').length, 0,
     '写首诗已能本地定案，不该再发模型请求')
   assert.ok(containsText(poem, '没有任何一项是这个任务所必需的'))
   const conflict = await renderWith(true, {
-    draft: '给侧栏加个按钮，然后批量处理这批文件', expectedMode: 'PTC 模式', llmFallback: true,
+    draft: '给侧栏加个按钮，然后做对照实验', expectedMode: '智能体模式', llmFallback: true,
   })
   assert.ok(conflict.__fetches.filter(([, method]) => method === 'POST').length > 0,
     '信号冲突必须真的问模型')
 
   // 反馈闭环：按钮要真发出一条记录，且只有宿主说记上了才敢说「已记在本机」。
-  const fbTree = await renderWith(true, { draft: '我想写一首诗', expectedMode: 'PTC 模式' })
+  const fbTree = await renderWith(true, { draft: '我想写一首诗', expectedMode: '智能体模式' })
   const downBtn = findButton(fbTree, '判错了')
   assert.ok(downBtn, '有结论就必须有反馈入口')
   assert.equal(downBtn.props['aria-pressed'], 'false', '没点之前不许是按下态')
@@ -1005,7 +1056,7 @@ test('真渲染：空白会话出一键应用按钮，已开始会话只给说�
   assert.ok(containsText(fbTree.__latest(), '已记在本机'), '记上了要明说')
 
   // 反向对照：宿主回「没记上」（没有 profile 目录就是这种），界面不许说记上了。
-  const fbFail = await renderWith(true, { draft: '我想写一首诗', expectedMode: 'PTC 模式', feedbackOk: false })
+  const fbFail = await renderWith(true, { draft: '我想写一首诗', expectedMode: '智能体模式', feedbackOk: false })
   findButton(fbFail, '判错了').props.onClick()
   await settle()
   assert.ok(containsText(fbFail.__latest(), '没记上'), '写盘失败必须说出来')
@@ -1025,7 +1076,7 @@ test('真渲染：空白会话出一键应用按钮，已开始会话只给说�
 
   // 配额用光：界面要说清「还要等多久」，而不是笼统说「模型没回应」。
   const limited = await renderWith(true, {
-    draft: '给侧栏加个按钮，然后批量处理这批文件', expectedMode: 'PTC 模式', llmFallback: true,
+    draft: '给侧栏加个按钮，然后做对照实验', expectedMode: '智能体模式', llmFallback: true,
     judgeResponse: { status: 429, body: { ok: false, error: 'rate-limited', retryAfterMs: 12000 } },
   })
   await settle()
@@ -1034,17 +1085,17 @@ test('真渲染：空白会话出一键应用按钮，已开始会话只给说�
   assert.ok(containsText(limitedTree, '12 秒'), '秒数只能来自宿主的 retryAfterMs，客户端不许自己编')
   assert.ok(!containsText(limitedTree, '模型没回应'), '配额问题与「模型没回应」必须分开说')
 
-  // 用户在「设置 → Agent 预设」把新任务默认改成标准模式：结论、两句理由、
+  // 用户在「设置 → Agent 预设」把新任务默认改成传统模式：结论、两句理由、
   // 界面标注与主按钮都要跟着变，且不许再调 select 把会话从默认切走。
   const followed = await renderWith(true, {
-    draft: '我想写一首诗', expectedMode: 'PTC 模式', hostDefaultMode: 'standard',
+    draft: '我想写一首诗', expectedMode: '智能体模式', hostDefaultMode: 'standard',
   })
-  // renderWith 内部已在点击当场断言过 PTC（expectedMode），这里等后台对齐完成。
+  // renderWith 内部已在点击当场断言过智能体模式（expectedMode），这里等后台对齐完成。
   await settle()
   const followedTree = followed.__latest()
-  assert.equal(modeText(followedTree), '标准模式', '默认改成标准后，结论必须从硬编码的 PTC 跟着变')
-  assert.ok(containsText(followedTree, '当前新任务默认：标准模式'), '界面要说出当前的真实默认')
-  assert.ok(containsText(followedTree, '留在「标准模式」是照当前的新任务默认保持不动'),
+  assert.equal(modeText(followedTree), '传统模式', '默认改成传统模式后，结论必须从硬编码的智能体模式跟着变')
+  assert.ok(containsText(followedTree, '当前新任务默认：传统模式'), '界面要说出当前的真实默认')
+  assert.ok(containsText(followedTree, '留在「传统模式」是照当前的新任务默认保持不动'),
     '两句理由必须按新默认重算，不能停在旧口径')
   const keepBtn = findButton(followedTree, '保持当前默认')
   assert.ok(keepBtn, '结论就是当前默认时，主按钮要改成「保持当前默认」')
@@ -1055,19 +1106,19 @@ test('真渲染：空白会话出一键应用按钮，已开始会话只给说�
 
   // 反向对照：把 /config 下发默认这一步改坏，上面的绿就得消失。
   const stuck = await renderWith(true, {
-    draft: '我想写一首诗', expectedMode: 'PTC 模式',
+    draft: '我想写一首诗', expectedMode: '智能体模式',
     hostDefaultMode: 'standard', breakDefaultSync: true,
   })
   await settle()
-  assert.notEqual(modeText(stuck.__latest()), '标准模式', '下发默认被摘掉后不许谎称跟随成功')
+  assert.notEqual(modeText(stuck.__latest()), '传统模式', '下发默认被摘掉后不许谎称跟随成功')
 
-  // 宿主 /config 没读到默认时，官方 roster 的 isDefault 要能兜上，且界面标的是 PTC。
+  // 宿主 /config 没读到默认时，官方 roster 的 isDefault 要能兜上，且界面标的是智能体模式。
   const roster = await renderWith(true, {
-    draft: '我想写一首诗', expectedMode: 'PTC 模式', noHostDefault: true,
+    draft: '我想写一首诗', expectedMode: '智能体模式', noHostDefault: true,
   })
   await settle()
-  assert.equal(modeText(roster.__latest()), 'PTC 模式', 'roster 兜底给的是 ptc，结论不该乱跳')
-  assert.ok(containsText(roster.__latest(), '当前新任务默认：PTC 模式'),
+  assert.equal(modeText(roster.__latest()), '智能体模式', 'roster 兜底给的是 ptc，结论不该乱跳')
+  assert.ok(containsText(roster.__latest(), '当前新任务默认：智能体模式'),
     '兜底读到了就正常标当前默认，不谎报「未读到」')
 })
 
@@ -1237,16 +1288,22 @@ test('能力基线真进产物：四列齐全，且差异与当前内核预设�
   const m = /^    const PRESET_BASELINE = (.+);$/m.exec(built)
   assert.ok(m, 'client.js 里必须有内联的 PRESET_BASELINE')
   const baseline = JSON.parse(m[1])
-  assert.deepEqual(baseline.columns.map((c) => c.id), ['standard', 'ptc', 'minimal', 'cordis'])
+  assert.deepEqual(baseline.columns.map((c) => c.id), ['ptc', 'chat', 'standard', 'minimal'])
   assert.ok(baseline.rows.length >= 8, '差异行不能只剩一两行')
   // 外层 key 是能力 id，内层 key 是模式 id —— 写反会静默读到 undefined。
   const cellsOf = Object.fromEntries(baseline.rows.map((r) => [r.id, r.cells]))
-  assert.equal(cellsOf.cordis.cordis, true, '创造具备改 DSH 本体')
+  assert.equal(cellsOf.cordis.ptc, true, '0.4.1 智能体模式具备改 DSH 本体')
+  assert.equal(cellsOf.cordis.standard, true, '0.4.1 传统模式也具备改 DSH 本体')
+  assert.equal(cellsOf.cordis.chat, false, '聊天模式没有改 DSH 本体的工具')
   assert.equal(cellsOf.files.minimal, false, '极简关掉文件读写')
-  assert.equal(cellsOf.files.standard, true, '标准具备文件读写')
-  // 0.4.0 起标准也具备 cordis 工具，差异表必须如实反映当前内核，不能沿用旧快照。
-  assert.equal(cellsOf.cordis.standard, true, '0.4.0 标准与创造同时具备改 DSH 本体')
+  assert.equal(cellsOf.files.standard, true, '传统模式具备文件读写')
+  assert.equal(cellsOf.files.chat, false, '聊天模式不读写文件')
+  assert.equal(cellsOf.ptc.ptc, true, 'execute 代码执行只有智能体模式有')
+  assert.equal(cellsOf.ptc.standard, false, '传统模式没有 execute 代码执行')
+  assert.equal(cellsOf.cua.chat, false, '0.4.1 新增 CUA：聊天模式没有')
+  assert.equal(cellsOf.cua.ptc, true, '0.4.1 新增 CUA：智能体模式有')
   assert.equal(cellsOf.workflow, undefined, '0.4.0 已移除 workflow 能力差异')
+  assert.equal(cellsOf.office, undefined, '0.4.0 已移除 office 能力差异')
 
   // 与源文件同源：产物里的基线必须与 src/preset-baseline.json 逐字一致。
   const src = JSON.parse(readText('src/preset-baseline.json')).matrix
@@ -1771,7 +1828,7 @@ test('文档口径与实现一致：四种换模式情形、超时以配置为�
   assert.match(en, /just \*\*four\*\* situations/, '英文 README 的换模式情形数量没跟上')
   assert.ok(!en.includes('just **' + 'three** situations'), '英文 README 还留着旧的 three')
   // 决策表必须真的列出四种可换的去向，否则「四种」只是个数字。
-  for (const mode of ['创造', '标准', '极简', 'PTC']) {
+  for (const mode of ['智能体', '聊天', '传统', '极简']) {
     assert.match(zh, new RegExp('\\| [^|\\n]*' + mode + '[^|\\n]*\\|'),
       `中文 README 决策表缺「${mode}」这一行`)
   }
@@ -1800,7 +1857,7 @@ test('发布清单包含重建与刷新基线所需文件', () => {
 
 const BASELINE_MATRIX = JSON.parse(readText('src/preset-baseline.json')).matrix
 const EN_UI = JSON.parse(readText('locale/en.json')).ui
-const MODE_NAMES_ZH = { minimal: '极简模式', standard: '标准模式', ptc: 'PTC 模式', cordis: '创造模式' }
+const MODE_NAMES_ZH = { minimal: '极简模式', standard: '传统模式', ptc: '智能体模式', chat: '聊天模式' }
 const WHY_ZH = { modeName: (id) => MODE_NAMES_ZH[id] || id, capabilityLabel: (row) => row.label }
 const WHY_EN = {
   lang: 'en',
@@ -1830,7 +1887,7 @@ test('「我想写一首诗」当场定案默认模式，并给两句可复核�
   assert.match(why, /没有出现「必须用某个模式独有工具」的信号/)
   assert.match(why, new RegExp(`${BASELINE_MATRIX.rows.length} 项差异`))
   assert.match(why, /没有任何一项是这个任务所必需的/)
-  assert.match(why, /PTC 模式/)
+  assert.match(why, /智能体模式/)
   assert.match(why, /可展开下面的差异表逐项核对/)
   assert.equal((why.match(/。/g) || []).length, 2, '必须恰好两句，不多不少')
 })
@@ -1844,7 +1901,8 @@ test('否定式描述不再误命中：「不要写插件」不能被判成创�
     assert.notEqual(b, s, '否定过滤替换没命中')
     return b
   })
-  assert.equal(broken.recommendByRules('不要写插件，帮我写首诗').mode, 'cordis')
+  assert.equal(broken.recommendByRules('不要写插件，帮我写首诗').mode, 'ptc',
+    '摘掉否定过滤后「写插件」会定案到默认的智能体模式（cordis 规则落点）')
 })
 
 test('弱线索不再套用强断言：整理一份 PDF 不叫「要遍历/批量处理」', () => {
@@ -1884,8 +1942,8 @@ test('理由里的能力事实一律现算：改坏差异表，理由必须跟�
 
 test('三种来源都有两句理由，英文界面不混中文', () => {
   const rules = composeVerdict(recommendByRules('给我写个插件'), null, 'ptc')
-  const llm = composeVerdict(recommendByRules('给侧栏加个按钮，然后批量处理这批文件'),
-    { mode: 'cordis', reason: '写插件是核心诉求', confidence: 0.8 }, 'ptc')
+  const llm = composeVerdict(recommendByRules('给侧栏加个按钮，然后做对照实验'),
+    { mode: 'standard', reason: 'The user prefers direct tool calls', confidence: 0.8 }, 'ptc')
   const fallback = composeVerdict(recommendByRules('看看这个项目'), null, 'ptc')
   const cases = [
     ['rules', rules],
@@ -1945,11 +2003,11 @@ test('结论与两句理由跟随用户设的新任务默认', () => {
   const standard = composeVerdict(local, null, 'standard')
   assert.equal(standard.mode, 'standard', '「不用换」类结论本身就是默认模式')
   const why = whyOf('我想写一首诗', standard, BASELINE_MATRIX, { defaultMode: 'standard' })
-  assert.match(why, /留在「标准模式」是照当前的新任务默认保持不动/)
+  assert.match(why, /留在「传统模式」是照当前的新任务默认保持不动/)
   assert.equal((why.match(/。/g) || []).length, 2, '换了默认也仍是两句')
   const ptc = composeVerdict(local, null, 'ptc')
   assert.equal(ptc.mode, 'ptc', '反向对照：默认没改时仍留在 ptc')
-  assert.match(whyOf('我想写一首诗', ptc), /留在「PTC 模式」/)
+  assert.match(whyOf('我想写一首诗', ptc), /留在「智能体模式」/)
 })
 
 test('宿主现读 selectedDefault，不缓存、不猜、读不到返回 null', async () => {
@@ -2070,11 +2128,11 @@ test('README 不再把「默认写死 ptc」列为已知边界', () => {
 // 一条也没验「判得对不对」，于是机制全绿、准确率无人知道（14 例人工样本 9 对 3 错）。
 // 下面这组把「判得对」本身变成判据：用例集在 test/eval/，`npm run eval` 也跑同一份。
 
-const ALL_MODES = ['minimal', 'standard', 'ptc', 'cordis']
+const ALL_MODES = ['ptc', 'chat', 'standard', 'minimal']
 const evalMain = JSON.parse(readText('test/eval/cases.json'))
 const evalHeldout = JSON.parse(readText('test/eval/cases-heldout.json'))
 const EXTERNAL_FILES = ['test/eval/external.json', 'test/eval/external-2.json', 'test/eval/external-3.json']
-const judgeOne = (text, def = 'standard') =>
+const judgeOne = (text, def = 'ptc') =>
   composeVerdict(recommendByRules(text, { available: ALL_MODES }), null, def)
 
 test('输入即显示：定案说结论，拿不准给可点入口', () => {
@@ -2082,13 +2140,13 @@ test('输入即显示：定案说结论，拿不准给可点入口', () => {
   assert.equal(typeof computeInputHint, 'function', '徽标判定必须挂出纯函数给判据验')
 
   // 1) 规则定案且与默认不同 → 直接说结论。
-  const cordis = computeInputHint('帮我写个插件，给侧栏加个按钮', { defaultMode: 'standard' })
-  assert.ok(cordis, '本地规则已定案，就该在按钮上直接说出来，不用点开面板')
-  assert.equal(cordis.mode, 'cordis')
-  assert.equal(cordis.level, 'decided')
+  const ptcHint = computeInputHint('帮我写个插件，给侧栏加个按钮', { defaultMode: 'standard' })
+  assert.ok(ptcHint, '本地规则已定案，就该在按钮上直接说出来，不用点开面板')
+  assert.equal(ptcHint.mode, 'ptc')
+  assert.equal(ptcHint.level, 'decided')
 
   // 2) 与当前默认相同 → 不出现。「建议：你正在用的模式」是自相矛盾，比不说更糟。
-  assert.equal(computeInputHint('帮我写个插件，给侧栏加个按钮', { defaultMode: 'cordis' }), null)
+  assert.equal(computeInputHint('帮我写个插件，给侧栏加个按钮', { defaultMode: 'ptc' }), null)
 
   // 3) 面板开着 → 不出现：结论区已经说全了，按钮上再来一句就是两处说法。
   assert.equal(computeInputHint('帮我写个插件，给侧栏加个按钮', { defaultMode: 'standard', open: true }), null)
@@ -2105,25 +2163,25 @@ test('输入即显示：定案说结论，拿不准给可点入口', () => {
   assert.equal(computeInputHint('写个插件', { defaultMode: 'standard' }), null)
 
   // 反向对照 ①：档位必须是两个具体值，否则 level 只是装饰字段。
-  assert.notEqual(cordis.level, unsure.level, '定案与拿不准的档位必须不同，否则渲染分不出两档')
+  assert.notEqual(ptcHint.level, unsure.level, '定案与拿不准的档位必须不同，否则渲染分不出两档')
   // 反向对照 ②：门槛是承重的 —— minChars=0 时短句也会被算出来。
   assert.ok(computeInputHint('写个插件', { defaultMode: 'standard', minChars: 0 }),
     '门槛是承重的：minChars=0 时短句也会被算成建议')
 })
 
-test('直白的派活要判得出来：设计/开发/制作 也是创造模式的动作词', () => {
-  const M = ['minimal', 'standard', 'ptc', 'cordis']
+test('直白的派活要判得出来：设计/开发/制作 也是智能体模式的动作词', () => {
+  const M = ['ptc', 'chat', 'standard', 'minimal']
   // 用户原话：「我想设计一款绘画插件」—— 旧规则判 unknown，因为动词表里只有加/改/做。
   for (const text of ['我想设计一款绘画插件', '帮我设计一个绘画插件', '开发一个侧栏面板']) {
     const r = recommendByRules(text, { available: M })
     assert.equal(r.kind, 'decided', `「${text}」是明确的派活，必须定案`)
-    assert.equal(r.mode, 'cordis', `「${text}」落点是插件源码`)
+    assert.equal(r.mode, 'ptc', `「${text}」落点是插件源码，0.4.1 归默认的智能体模式`)
   }
   // 反向对照：这三个动词的复合词不许把描述当成派活。
   // 「配色搭配不好看」里的「搭」不是要搭什么；「设计稿的间距」是在说稿子本身。
   for (const text of ['配色搭配不好看', '这个设计稿的间距太小']) {
     const r = recommendByRules(text, { available: M })
-    assert.notEqual(r.mode, 'cordis', `「${text}」是描述，不是派活`)
+    assert.notEqual(r.mode, 'ptc', `「${text}」是描述，不是派活`)
   }
 })
 
@@ -2288,7 +2346,7 @@ test('单条线索不定案，两条才算：这正是「统计表格有多少�
   const single = recommendByRules('帮我统计一下这份表格有多少行')
   assert.equal(single.kind, 'suggest', '「统计」只是能力的一部分，不是决定性证据')
   assert.equal(single.noToolNeed, true)
-  assert.equal(judgeOne('帮我统计一下这份表格有多少行').mode, 'standard')
+  assert.equal(judgeOne('帮我统计一下这份表格有多少行').mode, 'ptc')
 
   // 对照：两条独立线索同时出现才算证据。
   const double = recommendByRules('把这批 CSV 去重后按月份汇总')
@@ -2318,19 +2376,19 @@ test('排错 / 查看类描述一律不换模式，且不发模型请求', () =>
     const local = recommendByRules(text, { available: ALL_MODES })
     assert.notEqual(local.kind, 'decided', `「${text}」不该定案换模式`)
     assert.equal(local.noToolNeed, true, `「${text}」是排错，应当场判定不换（不白问模型）`)
-    assert.equal(judgeOne(text).mode, 'standard')
+    assert.equal(judgeOne(text).mode, 'ptc')
   }
   // 反向对照：摘掉反向词表，同一句立刻就变成创造模式。
   //
   // 样本换成了「打不开 + 修一下」：0.2.3 把「插件」从 strong 降级之后，
-  // 「我装了个插件，为什么没生效」即使没有反向词表也判不出 cordis 了（正确），
+  // 「我装了个插件，为什么没生效」即使没有反向词表也判不出 cordis 规则了（正确），
   // 那条样本就失去了对照力 —— 换个真能证明反向词表是**承重**的句子。
   const blind = loadRecommender((s) => {
     const b = s.replace('const reverse = demanding ? [] : hits(text, REVERSE_RULES)', 'const reverse = []')
     assert.notEqual(b, s, '反向词表接缝替换没命中')
     return b
   })
-  assert.equal(blind.recommendByRules('我的插件打不开了，帮我修一下', { available: ALL_MODES }).mode, 'cordis')
+  assert.equal(blind.recommendByRules('我的插件打不开了，帮我修一下', { available: ALL_MODES }).mode, 'ptc')
 })
 
 test('「插件」只是宾语，不是要改宿主的证据（0.2.3 降级）', () => {
@@ -2344,8 +2402,8 @@ test('「插件」只是宾语，不是要改宿主的证据（0.2.3 降级）',
     '插件之间的依赖和权限现在怎么管',
   ]) {
     const local = recommendByRules(text, { available: ALL_MODES })
-    assert.notEqual(local.mode, 'cordis', `「${text}」不该被判成创造模式`)
-    assert.equal(judgeOne(text).mode, 'standard', `「${text}」应当留在默认`)
+    assert.notEqual(local.mode, 'ptc', `「${text}」不该被判成要换模式`)
+    assert.equal(judgeOne(text).mode, 'ptc', `「${text}」应当留在默认`)
   }
   // 反向对照：把「插件」加回 strong，同一批立刻变回误判 —— 证明降级真的承重。
   const back = loadRecommender((s) => {
@@ -2353,31 +2411,31 @@ test('「插件」只是宾语，不是要改宿主的证据（0.2.3 降级）',
     assert.notEqual(b, s, 'strong 回填没命中')
     return b
   })
-  assert.equal(back.recommendByRules('帮我卸载这个插件', { available: ALL_MODES }).mode, 'cordis')
+  assert.equal(back.recommendByRules('帮我卸载这个插件', { available: ALL_MODES }).mode, 'ptc')
 })
 
 test('否定动词不算动作：先不改动 / 不要修改', () => {
   // 「先不改动，如果把插件迁走会有什么影响」—— 有一个「改」，但意思是别动。
   const evaluate = recommendByRules('我先问你，先不改动，如果把插件迁到另一个目录，会有什么影响', { available: ALL_MODES })
   assert.equal(evaluate.noToolNeed, true, '这是评估请求，不是动手')
-  assert.equal(judgeOne('我先问你，先不改动，如果把插件迁到另一个目录，会有什么影响').mode, 'standard')
+  assert.equal(judgeOne('我先问你，先不改动，如果把插件迁到另一个目录，会有什么影响').mode, 'ptc')
 
   // A-not-A 疑问式里的「不」不是否定：「这个功能能不能做成插件」仍在要求做。
-  assert.equal(judgeOne('这个功能能不能做成插件').mode, 'cordis')
+  assert.equal(judgeOne('这个功能能不能做成插件').mode, 'ptc')
 
   // 正向对照（同词、无否定）：动作真在，就该定案。有这一条，上面两条才不是恒真式。
-  assert.equal(judgeOne('把插件的加载顺序改一下，按依赖排序').mode, 'cordis')
+  assert.equal(judgeOne('把插件的加载顺序改一下，按依赖排序').mode, 'ptc')
 
   // 复合词：「加载」里的「加」不是「加东西」—— 子串匹配的经典坑。
   // 这句话只有一个「加载」，却被判成「要加」，正是 VERB_COMPOUNDS 存在的理由。
-  assert.equal(judgeOne('插件的加载顺序是什么，说清楚即可').mode, 'standard')
+  assert.equal(judgeOne('插件的加载顺序是什么，说清楚即可').mode, 'ptc')
 })
 
 test('「可以增加哪些功能」是在问可能性，不是派活', () => {
   // 冻结盲测抓到的误判：一问「能加什么」就被推进创造模式，然后用户被换走了。
-  assert.equal(judgeOne('深度研究下这个项目，针对我的桌面端可以做哪些工作、可以增加哪些功能').mode, 'standard')
+  assert.equal(judgeOne('深度研究下这个项目，针对我的桌面端可以做哪些工作、可以增加哪些功能').mode, 'ptc')
   // 同一位用户真派活时是这样说的 —— 两句只差在语气上，规则必须分开。
-  assert.equal(judgeOne('给设置页增加 4 个建议示例卡').mode, 'cordis')
+  assert.equal(judgeOne('给设置页增加 4 个建议示例卡').mode, 'ptc')
 })
 
 test('清理一批 vs 整理一份：分界在「对象是不是成批的」', () => {
@@ -2385,27 +2443,27 @@ test('清理一批 vs 整理一份：分界在「对象是不是成批的」', (
   // 注意：句子里带上「打不开 / 不能访问」这类反向词时会压回默认 —— 见下方已知限制。
   assert.equal(judgeOne('整理我本机浏览器的书签，删掉已经不能访问的').mode, 'ptc')
   // 反向：同一批动词碰上单个文档就不该换模式（这条曾经让卡线集当场红过）。
-  assert.equal(judgeOne('整理一下这个表格').mode, 'standard')
-  assert.equal(judgeOne('删除这段代码').mode, 'standard')
+  assert.equal(judgeOne('整理一下这个表格').mode, 'ptc')
+  assert.equal(judgeOne('删除这段代码').mode, 'ptc')
 })
 
 test('英文规则真的能判：pinned 生效，否定也生效（含弯引号）', () => {
-  assert.equal(judgeOne('write a plugin that adds a sidebar panel').mode, 'cordis')
-  assert.equal(judgeOne('run a workflow that fans out over these repos').mode, 'standard')
+  assert.equal(judgeOne('write a plugin that adds a sidebar panel').mode, 'ptc')
+  assert.equal(judgeOne('run a workflow that fans out over these repos').mode, 'ptc')
   assert.equal(judgeOne('use minimal mode to get a clean baseline').mode, 'minimal')
   assert.equal(judgeOne('batch rename these screenshots by date').mode, 'ptc')
 
-  // 否定：0.1.x 的否定词表只有中文，`don't use workflow` 会被当成点名要工作流。
-  assert.equal(judgeOne("don't use workflow, just answer directly").mode, 'standard')
-  assert.equal(judgeOne('don’t use workflow here').mode, 'standard', '弯引号也要能识别')
+  // 否定：0.1.x 的否定词表只有中文，`don't add a sidebar` 会被当成点名要加侧栏。
+  assert.equal(judgeOne("don't add a sidebar, just answer directly").mode, 'ptc')
+  assert.equal(judgeOne('don’t add a sidebar here').mode, 'ptc', '弯引号也要能识别')
 
-  // 反向对照：清空英文否定词，同一句就会被当成「点名要用工作流」而定案。
+  // 反向对照：清空英文否定词，同一句就会被当成「点名要加侧栏」而定案。
   const noEn = loadRecommender((s) => {
     const b = s.replace(/const EN_NEGATIONS = \[[\s\S]*?\n\]/, 'const EN_NEGATIONS = []')
     assert.notEqual(b, s, '英文否定词表替换没命中')
     return b
   })
-  const broken = noEn.recommendByRules("don't use workflow, just answer directly", { available: ALL_MODES })
+  const broken = noEn.recommendByRules("don't add a sidebar, just answer directly", { available: ALL_MODES })
   assert.equal(broken.kind, 'decided', '否定失效后必然被当成指令')
   assert.equal(broken.signal, 'pinned')
 })
@@ -2414,7 +2472,7 @@ test('ASCII 词按整词匹配：复数算同一个词，别的单词里的片�
   // 复数：`plugins` 必须被当成 plugin，否则英文规则只在单数下有效。
   assert.ok(normalizeText('my plugins are broken').includes('plugins'))
   const plural = recommendByRules('add plugins to the list', { available: ALL_MODES })
-  assert.equal(plural.mode, 'cordis')
+  assert.equal(plural.mode, 'ptc')
   // 片段：`prefix` 里的 `fix` 不算命中（英文 reverse 词表里就有 fix the）。
   const piece = recommendByRules('prefix the filename with a date', { available: ALL_MODES })
   assert.equal(piece.kind, 'unknown')
@@ -2422,9 +2480,9 @@ test('ASCII 词按整词匹配：复数算同一个词，别的单词里的片�
 })
 
 test('组合判据：动作 + DSH 内部对象才算换模式，光提到对象不算', () => {
-  assert.equal(judgeOne('在设置里加一个开关，控制是否自动保存').mode, 'cordis')
-  assert.equal(judgeOne('给侧边栏加一个搜索框').mode, 'cordis')
-  assert.equal(judgeOne('把主题改成深色').mode, 'cordis')
+  assert.equal(judgeOne('在设置里加一个开关，控制是否自动保存').mode, 'ptc')
+  assert.equal(judgeOne('给侧边栏加一个搜索框').mode, 'ptc')
+  assert.equal(judgeOne('把主题改成深色').mode, 'ptc')
   // 只提到对象、没有动作词 ⇒ 只是线索，不许断言。
   const only = recommendByRules('这个面板的按钮太多，帮我精简一下')
   assert.notEqual(only.kind, 'decided')
@@ -2434,7 +2492,7 @@ test('组合判据：动作 + DSH 内部对象才算换模式，光提到对象�
     assert.notEqual(b, s, '组合判据接缝替换没命中')
     return b
   })
-  assert.notEqual(noPair.recommendByRules('在设置里加一个开关，控制是否自动保存', { available: ALL_MODES }).mode, 'cordis')
+  assert.notEqual(noPair.recommendByRules('在设置里加一个开关，控制是否自动保存', { available: ALL_MODES }).mode, 'ptc')
 })
 
 test('缓存 key 必须带默认模式：改了默认，同一句不许复用旧结论', async () => {
@@ -2726,17 +2784,18 @@ test('浮层可访问性：aria-modal 声明了就必须真把 Tab 关在里面'
   assert.match(src, /if \(el && typeof el\.focus === 'function'\) el\.focus\(\)/, '打开即聚焦输入框')
 })
 
-test('英文弱线索：四个模式都要有，且弱线索仍只算半条', () => {
+test('英文弱线索：有弱线索的规则都要有，且弱线索仍只算半条', () => {
   // 行为层：英文句子既能靠组合判据定案，也能靠「部分证据 + 弱线索」凑够。
-  assert.equal(recommendByRules('add a button to the toolbar').mode, 'cordis')
+  assert.equal(recommendByRules('add a button to the toolbar').mode, 'ptc')
   assert.equal(recommendByRules('aggregate the logs in these folders').mode, 'ptc')
   assert.equal(recommendByRules('run a clean baseline with a controlled experiment').mode, 'minimal')
   // 反向对照：只有一条弱线索时必须沉默（否则弱线索就等于定案）。
   assert.notEqual(recommendByRules('change one line and reproduce the bug').kind, 'decided')
 
   // 配置层：每一档 weak 至少 4 条 ASCII 词，防止以后只加中文。
+  // 0.4.1 的 standard 与 chat 只靠点名触发，没有弱线索，不在此列。
   const src = readText('src/recommender.js')
-  for (const id of ['cordis', 'standard', 'minimal', 'ptc']) {
+  for (const id of ['cordis', 'minimal', 'ptc']) {
     const start = src.indexOf(`id: '${id}'`)
     assert.ok(start > 0, `找不到 ${id} 规则块`)
     const block = src.slice(start, src.indexOf('\n  },', start))
@@ -2784,8 +2843,8 @@ test('预设白名单只有一份：宿主 import，客户端内联，且与能�
   assert.ok(!/^const MODE_LABEL_KEYS = \{$/m.test(adapter), '客户端不许再手写一份 id 列表')
 
   const ids = BASELINE_MATRIX.columns.map((c) => c.id).sort()
-  assert.deepEqual([...ids].sort(), ['cordis', 'minimal', 'ptc', 'standard'])
-  assert.match(presets, /'minimal', 'standard', 'ptc', 'cordis'/)
+  assert.deepEqual([...ids].sort(), ['chat', 'minimal', 'ptc', 'standard'])
+  assert.match(presets, /'ptc', 'chat', 'standard', 'minimal'/)
 })
 
 test('模型调用显式 temperature=0：分类任务不该每次都换一个答案', () => {

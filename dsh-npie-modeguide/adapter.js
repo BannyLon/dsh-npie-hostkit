@@ -144,6 +144,23 @@ const MODE_LABEL_KEYS = Object.fromEntries(PRESET_IDS.map((id) => [id, 'mode_' +
 const MODE_SHORT_KEYS = Object.fromEntries(PRESET_IDS.map((id) => [id, 'short_' + id]))
 
 /**
+ * 0.4.1 起内置 `cordis`（创造模式）被移除，`cordis` 是 `standard` 的别名。
+ * 词典仍保留 `mode_cordis` / `short_cordis` 作兜底，但显示名以 canonical 预设为准。
+ */
+const MODE_ALIASES = Object.freeze({ cordis: 'standard' })
+
+/** 内置预设的本地化显示名（词典取不到时退回 id）。 */
+function displayNameOf(id) {
+  const canonical = MODE_ALIASES[id] || id
+  const key = MODE_LABEL_KEYS[canonical]
+  if (key) {
+    const value = fallbackText(key)
+    if (value && value !== key) return value
+  }
+  return id
+}
+
+/**
  * 位置计算：纯函数，导出给判据直接验，不依赖 DOM。
  *
  * 旧实现拿 `max-height`(560) 去估面板高度，按钮上方明明有空间却判定「放不下」，
@@ -360,9 +377,15 @@ async function refreshConfig() {
  *
  * 返回项统一成 `{ id, name, isDefault }`，只保留形状合法的 id —— roster 里混进
  * 别的东西时宁可少一列，也不让一个奇怪的值进能力表。
+ *
+ * 0.4.1-alpha.1 起 `list()` 的返回结构变成 `{ presets, legacyEnabled?, legacyIds?,
+ * unavailable? }`：`presets` 只含**当前可选**的预设（ptc / chat 与自定义；传统模式
+ * 要在设置里开启 legacyEnabled 才进来，极简模式是 hidden 永远不进来），被隐藏的
+ * 预设与 `cordis` 别名放在 `unavailable`。这里只把 `presets` 当作「可切换清单」——
+ * 推荐一个隐藏预设等于让 `select()` 拒绝，界面会显得像插件坏了。
  */
 const ROSTER_TTL_MS = 60000
-let rosterCache = { at: 0, rows: [] }
+let rosterCache = { at: 0, rows: [], legacyEnabled: false, legacyIds: [], unavailable: {} }
 
 async function readRoster(ctx) {
   if (rosterCache.rows.length && Date.now() - rosterCache.at < ROSTER_TTL_MS) return rosterCache.rows
@@ -378,7 +401,8 @@ async function readRoster(ctx) {
   } catch {
     return rosterCache.rows
   }
-  const raw = res && res.ok && res.value && Array.isArray(res.value.presets) ? res.value.presets : []
+  const value = res && res.ok && res.value && typeof res.value === 'object' ? res.value : null
+  const raw = value && Array.isArray(value.presets) ? value.presets : []
   const rows = raw
     .filter((row) => row && isModeId(row.id))
     .map((row) => ({
@@ -387,7 +411,15 @@ async function readRoster(ctx) {
       isDefault: row.isDefault === true,
     }))
   // 空表不写缓存：那是「这次没读到」，不是「宿主一个预设都没装」。
-  if (rows.length) rosterCache = { at: Date.now(), rows }
+  if (rows.length) {
+    rosterCache = {
+      at: Date.now(),
+      rows,
+      legacyEnabled: value.legacyEnabled === true,
+      legacyIds: Array.isArray(value.legacyIds) ? value.legacyIds.filter((id) => isModeId(id)) : [],
+      unavailable: value.unavailable && typeof value.unavailable === 'object' ? value.unavailable : {},
+    }
+  }
   return rosterCache.rows
 }
 
@@ -521,7 +553,7 @@ async function refineMatrix(ctx) {
       const doc = await withTimeout(presets.read(id), READ_TIMEOUT_MS, null)
       const value = doc && doc.ok ? doc.value : null
       if (!value || typeof value.content !== 'string') return null
-      return { id, name: value.name || id, content: value.content }
+      return { id, name: value.name || displayNameOf(id), content: value.content }
     } catch {
       return null
     }
@@ -603,7 +635,8 @@ function capLabel(row, t) {
  */
 function modeLabel(id, t, matrix) {
   if (typeof id !== 'string' || !id) return ''
-  const key = MODE_LABEL_KEYS[id]
+  const canonical = MODE_ALIASES[id] || id
+  const key = MODE_LABEL_KEYS[canonical] || MODE_LABEL_KEYS[id]
   if (key) {
     const value = t(key)
     if (value && value !== key) return value
@@ -615,7 +648,8 @@ function modeLabel(id, t, matrix) {
 
 /** 表头短名：内置四个走词典短名；自定义预设用它的名字（表格只有 380px 宽）。 */
 function modeShortLabel(column, t) {
-  const key = MODE_SHORT_KEYS[column.id]
+  const canonical = MODE_ALIASES[column.id] || column.id
+  const key = MODE_SHORT_KEYS[canonical] || MODE_SHORT_KEYS[column.id]
   if (key) {
     const value = t(key)
     if (value && value !== key) return value

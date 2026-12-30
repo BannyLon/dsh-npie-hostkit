@@ -6,7 +6,7 @@
 
 [![check](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml/badge.svg)](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml)
 [![license](https://img.shields.io/badge/license-MIT-6d3bf5.svg)](../LICENSE)
-[![dsh](https://img.shields.io/badge/dsh-0.4.0--alpha.1-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
+[![dsh](https://img.shields.io/badge/dsh-0.4.1--alpha.1-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
 [![suite](https://img.shields.io/badge/part%20of-dsh--npie--hostkit-6d3bf5.svg)](../README.md)
 
 </div>
@@ -90,8 +90,8 @@ bash <(curl -fsSL https://raw.githubusercontent.com/BannyLon/dsh-npie-hostkit/ma
 
 ## 版本与适配
 
-- **支持范围**：顶层 `engines.dsh` 声明为 `>=0.2.3-alpha.4`；桌面端 0.4.0-alpha.1 的兼容闸门以 `includePrerelease: true` 判定 semver，落在区间内。
-- **0.4.0-alpha.1 适配**：会话状态主通道迁移到 Cordis 冒号关联服务键 `uiSession:sessionStatus`，`api-session/status` 保留兜底；已核对桌面端 `webServer.register` 与 `clientModules` 契约，全量测试 44 项通过。
+- **支持范围**：顶层 `engines.dsh` 声明为 `>=0.2.3-alpha.4`；桌面端 0.4.1-alpha.1 的兼容闸门以 `includePrerelease: true` 判定 semver，落在区间内。
+- **0.4.1-alpha.1 适配**：已对照桌面端 0.4.1-alpha.1 的 `app.asar` 核对 `uiSession:sessionStatus`（`getSnapshot` / `subscribe` / `pendingInteraction` / `sameSessionStatus`）、`api-session/status` 事件、`webServer.register`（`auth` 默认 `required`）与 `clientModules` 契约均仍有效；全量测试 44 项通过。
 - **0.2.3 关键适配**：从 0.2.3 起「在等你操作」由独立 Cordis 服务提供（0.4.0 起键名写作 `uiSession:sessionStatus`）。本插件用 `ctx.inject(['uiSession', 'uiSession:sessionStatus'], ...)` 拿它，注入不可用时自动退回 `api-session/status` 兜底通道；旧版把 `sessionStatus` 当 `uiSession` 的属性读会抛错，本插件已规避。
 - **路由认证**：0.2.3 起 WebServer 路由默认要求认证。本插件的信任栅栏使用**只有主进程能注入的会话 cookie**（桌面端 `dsh-app://app` 下 `Origin`/`Host` 会被转发层删掉，不能靠比对同源），在 0.2.3-alpha.4 下实测正常；0.4.0 桌面端未再抓包复核这条（隔离 web 宿主里 `/api/npie-notify/log` 会 403，那里没有桌面端转发层注入的 cookie，属预期噪声）。
 - **构建产物**：`client.js` 由 `build.mjs` 内联生成，头部带 `source-sha1`；Git 安装拉的是仓库内已提交的产物，不跑构建。

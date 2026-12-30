@@ -72,7 +72,7 @@
   {
     "text": "那几项按钮到底是干什么的，这部分也添加到 readme",
     "expect": "default",
-    "why": "写文档 + 解释，标准模式足够",
+    "why": "写文档 + 解释，传统模式足够",
     "lang": "zh",
     "origin": "real"
   },
@@ -127,42 +127,42 @@
   },
   {
     "text": "我要的这个插件是 skill + mcp 在一起的，不要分开。另外入口要在左侧边栏单独有一个按钮入口",
-    "expect": "cordis",
+    "expect": "ptc",
     "why": "给插件加侧栏入口，属于加界面",
     "lang": "zh",
     "origin": "real"
   },
   {
     "text": "那就添加这两项：MOBI/AZW3 封面、跨源重复书提示",
-    "expect": "cordis",
+    "expect": "ptc",
     "why": "给插件加两项功能，要改插件源码",
     "lang": "zh",
     "origin": "real"
   },
   {
     "text": "让菜单直接调用插件自己的 API，把是否显示的口径统一到宿主配置，彻底消掉双源设计",
-    "expect": "cordis",
+    "expect": "ptc",
     "why": "重构插件与宿主的配置来源，落点是插件代码",
     "lang": "zh",
     "origin": "real"
   },
   {
     "text": "toggle 的 title 和 aria-label，由「停用 / 启用」改为明确语义",
-    "expect": "cordis",
+    "expect": "ptc",
     "why": "改界面的属性文案，要改插件渲染代码",
     "lang": "zh",
     "origin": "real"
   },
   {
     "text": "如果输入框有内容，再点击指令选项卡时应该弹出判断：是清空输入框写入，还是追加到内容之后",
-    "expect": "cordis",
+    "expect": "ptc",
     "why": "改交互行为（弹窗决策），属于改宿主行为",
     "lang": "zh",
     "origin": "real"
   },
   {
     "text": "补充上去不合理的地方进行优化，完成后对 readme 做一次同步",
-    "expect": "cordis",
+    "expect": "ptc",
     "why": "优化插件 + 补功能，落点是插件源码；后半句的 readme 不影响结论",
     "lang": "zh",
     "origin": "real"

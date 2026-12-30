@@ -14,8 +14,10 @@ import { buildMatrix } from '../src/capabilities.js'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const ASAR = process.env.DSH_ASAR || '/Applications/DeepSeek Harness.app/Contents/Resources/app.asar'
 const BASE = 'dsh/node_modules/@deepseek-ai/dsh-web-app/presets/'
-const IDS = ['standard', 'ptc', 'minimal', 'cordis']
-const NAMES = { standard: '标准模式', ptc: 'PTC 模式', minimal: '极简模式', cordis: '创造模式' }
+// 0.4.1-alpha.1 起内置预设有四个文件：ptc（智能体，默认）/ chat（聊天）/ standard
+// （传统，legacy 默认关闭）/ minimal（极简，hidden）；内置 cordis 已移除。
+const IDS = ['ptc', 'chat', 'standard', 'minimal']
+const NAMES = { ptc: '智能体模式', chat: '聊天模式', standard: '传统模式', minimal: '极简模式' }
 
 /** 读 asar 头，返回 { header, dataOffset, fd }。 */
 function openAsar(path) {

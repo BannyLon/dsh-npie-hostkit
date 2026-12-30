@@ -39,7 +39,7 @@ import { fileURLToPath } from 'node:url'
 import { recommendByRules, composeVerdict } from '../src/recommender.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
-const MODES = ['minimal', 'standard', 'ptc', 'cordis']
+const MODES = ['ptc', 'chat', 'standard', 'minimal']
 /** 默认模式不是常量（用户可以在设置里改），所以两种都要跑。 */
 const DEFAULTS = ['standard', 'ptc']
 

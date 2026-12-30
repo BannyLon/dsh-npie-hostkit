@@ -18,6 +18,7 @@ import { join } from 'node:path'
 const CONFIG = { mode: 'always', minDurationMs: 0, includeSubagents: false, notifyOnInput: true }
 
 /** 装一个宿主半区，返回抓到的路由表。 */
+let mountSeq = 0
 async function mount(config = CONFIG) {
   const routes = new Map()
   const disposers = []
@@ -38,7 +39,9 @@ async function mount(config = CONFIG) {
       if (names.includes('webServer')) callback(fakeWebCtx)
     },
   }
-  const mod = await import(`../index.js?ts=${Date.now()}`)
+  // 每次 mount 都拿一份全新模块：LOG_FILE 在模块加载时读 NPIE_NOTIFY_LOG，
+  // 若同一毫秒内两次 mount 复用同一缓存实例，日志用例会写到旧路径（偶发 ENOENT）。
+  const mod = await import(`../index.js?ts=${Date.now()}-${++mountSeq}`)
   mod.apply(ctx, config)
   return { routes, mod, dispose: () => disposers.forEach((fn) => fn()) }
 }

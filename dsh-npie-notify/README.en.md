@@ -6,7 +6,7 @@
 
 [![check](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml/badge.svg)](https://github.com/BannyLon/dsh-npie-hostkit/actions/workflows/check.yml)
 [![license](https://img.shields.io/badge/license-MIT-6d3bf5.svg)](../LICENSE)
-[![dsh](https://img.shields.io/badge/dsh-0.4.0--alpha.1-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
+[![dsh](https://img.shields.io/badge/dsh-0.4.1--alpha.1-6d3bf5.svg)](https://github.com/deepseek-ai/deepseek-harness)
 [![suite](https://img.shields.io/badge/part%20of-dsh--npie--hostkit-6d3bf5.svg)](../README.md)
 
 </div>
@@ -90,8 +90,8 @@ After changing the config you **must quit and reopen DeepSeek Harness** (the hos
 
 ## Version and compatibility
 
-- **Supported range**: top-level `engines.dsh` declares `>=0.2.3-alpha.4`; the desktop 0.4.0-alpha.1 compatibility gate evaluates semver with `includePrerelease: true`, so it falls inside the range.
-- **0.4.0-alpha.1 adaptation**: the session-status primary channel migrated to the Cordis colon association key `uiSession:sessionStatus`, with `api-session/status` retained as fallback; desktop `webServer.register` and `clientModules` contracts verified, all 44 tests pass.
+- **Supported range**: top-level `engines.dsh` declares `>=0.2.3-alpha.4`; the desktop 0.4.1-alpha.1 compatibility gate evaluates semver with `includePrerelease: true`, so it falls inside the range.
+- **0.4.1-alpha.1 adaptation**: verified against the desktop 0.4.1-alpha.1 `app.asar` that `uiSession:sessionStatus` (`getSnapshot` / `subscribe` / `pendingInteraction` / `sameSessionStatus`), the `api-session/status` event, `webServer.register` (`auth` defaults to `required`) and the `clientModules` contract all remain valid; all 44 tests pass.
 - **Key adaptation in 0.2.3**: From 0.2.3 on, "pending interaction" is provided by a standalone Cordis service (`uiSession:sessionStatus` since 0.4.0). This plugin obtains it with `ctx.inject(['uiSession', 'uiSession:sessionStatus'], ...)`; when the injection is unavailable, it automatically falls back to the `api-session/status` channel. Older versions read `sessionStatus` as a property of `uiSession`, which throws an error — this plugin avoids that.
 - **Route authentication**: From 0.2.3 on, WebServer routes require authentication by default. This plugin's trust boundary uses **the session cookie that only the main process can inject** (on the desktop, under `dsh-app://app`, `Origin`/`Host` are removed by the forwarding layer, so you cannot rely on comparing same-origin), and it was measured to work correctly under 0.2.3-alpha.4. Not re-verified by packet capture on the 0.4.0 desktop: in an isolated web host `/api/npie-notify/log` answers 403 because no desktop forwarding layer injects that cookie — expected noise there.
 - **Build artifact**: `client.js` is generated inline by `build.mjs`, with `source-sha1` in its header; a Git install pulls the artifact already committed in the repository and does not run a build.

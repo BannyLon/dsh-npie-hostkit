@@ -1,14 +1,20 @@
 /**
  * dsh-npie-searchx —— 宿主侧 Remote 服务。
  *
- * 把宿主内部 `sessionQuery` 的三种能力暴露给浏览器：
+ * 把宿主检索能力暴露给浏览器：
  *   - searchSessions：跨会话全文检索，可翻页，突破浏览器侧 20 条上限；
- *   - searchEvents ：会话内检索（含工具输出），返回命中的 seq/type/time；
+ *   - searchEvents ：会话内检索，返回命中的 seq/type/time；
  *   - readEvent    ：读取某条事件及前后上下文，用于「定位到具体某一轮」。
  *
+ * 0.4.1 适配：
+ *   - 跨会话 / 会话内全文检索改走 `ctx.sessionSearch`（`@deepseek-ai/dsh-session-search`）：
+ *     跨会话用 `stream(query, options)`，会话内用 `searchSession(query, options)`。
+ *     旧 `sessionQuery.searchSessions` / `sessionQuery.searchEvents` 已在 0.4.1 移除。
+ *   - 会话可见性（`listSessions`）与事件窗口（`readEvent`）仍走 `ctx.sessionQuery`。
+ *   - 新检索结果按语义字段（prompt / response / thinking / tool-call / tool-result）返回，
+ *     这里统一映射回旧的事件类型字符串（user/message、assistant/message、tool/call…）。
+ *
  * 骨架来自已实测通过的 dsh-npie-rprobe（TypertRemoteService + @Remote）。
- * 过滤口径照抄官方 dsh-api-session-controller/src/list.ts 的 search()：
- * 只用 listSessions 里「cwd 存在且 origin 不存在」的侧栏可见会话。
  */
 import { Remote, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 
@@ -17,14 +23,28 @@ export const description = '会话检索增强：跨会话分页检索、事件�
 export const inject = ['sessionQuery']
 
 const NS = 'npieSearchX'
-const MESSAGE_TYPES = new Set(['user/message', 'assistant/message'])
 const MAX_SESSIONS = 100      // 一次最多回传的会话数
 const MAX_EVENTS = 60         // 一次最多回传的事件数
-const MAX_PAGES = 3           // 翻页预算：实测 8 页太慢，3 页足够
-const SEARCH_BUDGET_MS = 800  // 单次搜索时间预算，超时就返回已有结果
+const COUNT_CAP = 500         // 「命中 N 处」的计数上限
+const SEARCH_BUDGET_MS = 800  // 单次跨会话搜索时间预算，超时返回已有结果
 const MAX_SNIPPET = 400       // 片段裁剪
 
+/** 0.4.1 语义字段 → 旧事件类型字符串。 */
+const FIELD_EVENT_TYPE = {
+  'title': 'session/title',
+  'prompt': 'user/message',
+  'response': 'assistant/message',
+  'thinking': 'assistant/message',
+  'tool-call': 'tool/call',
+  'tool-result': 'tool/result',
+}
+
 const initializers = []
+
+/** 语义字段映射为事件类型（未知字段原样返回）。 */
+export function eventTypeForField(field) {
+  return FIELD_EVENT_TYPE[field] ?? String(field ?? '')
+}
 
 /** 宿主 Remote 服务。 */
 export class NpieSearchXService extends TypertRemoteService {
@@ -33,118 +53,157 @@ export class NpieSearchXService extends TypertRemoteService {
     for (const fn of initializers) fn.call(this)
   }
 
-  /** 侧栏可见会话 id 集合。 */
+  /** 侧栏可见会话 id 集合（有 cwd，且不是子会话/侧边会话；0.4.1 起 rewind 子会话也是侧栏行）。 */
   async visibleIds(signal) {
     const provider = this.ctx.get('sessionQuery')
     if (provider === undefined) throw new Error('sessionQuery unavailable')
     const all = await provider.listSessions(signal)
     return new Set(all
-      .filter(r => r.header.cwd !== undefined && r.header.origin === undefined)
+      .filter(r => r.header.cwd !== undefined
+        && (r.header.origin === undefined || r.header.origin === 'rewind'))
       .map(r => r.header.id))
   }
 
+  /** 取可用的全文检索服务与其上限；不可用时抛出，让调用方回退。 */
+  searchService() {
+    const service = this.ctx.get('sessionSearch')
+    if (service === undefined) throw new Error('sessionSearch unavailable')
+    const caps = typeof service.capabilities === 'function' ? service.capabilities() : undefined
+    if (caps?.enabled === false) throw new Error('sessionSearch disabled')
+    const maxLimit = Number(caps?.maxLimit) > 0 ? Number(caps.maxLimit) : MAX_SESSIONS
+    return { service, maxLimit }
+  }
+
   /**
-   * 跨会话全文检索，循环 cursor 翻页，最多回传 MAX_SESSIONS 条。
+   * 跨会话全文检索：走 `ctx.sessionSearch.stream()`，一次请求取回最多 limit 条会话命中。
+   * 只在用户消息与助手回复里检索（与旧版 MESSAGE_TYPES 口径一致）。
    */
   async searchSessions(request, signal) {
     signal?.throwIfAborted?.()
     const q = typeof request?.query === 'string' ? request.query.trim() : ''
-    if (q === '') return { items: [], hasMore: false, count: 0 }
-    const provider = this.ctx.get('sessionQuery')
-    if (provider === undefined) throw new Error('sessionQuery unavailable')
+    if (q === '') return { items: [], hasMore: false, count: 0, pages: 0 }
+    const { service, maxLimit } = this.searchService()
 
-    // 不再预先 listSessions 全量扫描 —— hit.header 自带 cwd/origin，直接判断即可。
     const cap = Math.min(Math.max(1, Number(request.limit) || MAX_SESSIONS), MAX_SESSIONS)
-    const deadline = Date.now() + SEARCH_BUDGET_MS
+    const limit = Math.min(cap, maxLimit)
     const items = []
     const seen = new Set()
-    let cursor
     let pages = 0
     let hasMore = false
+    let timedOut = false
 
-    while (items.length < cap && pages < MAX_PAGES) {
-      signal?.throwIfAborted?.()
-      if (Date.now() > deadline) { hasMore = true; break }
-      pages++
-      const page = await provider.searchSessions({
+    // 时间预算：内核的 stream 懒加载，超时主动中止并返回已收集结果。
+    const budget = new AbortController()
+    const timer = setTimeout(() => { timedOut = true; budget.abort() }, SEARCH_BUDGET_MS)
+    const onAbort = () => budget.abort()
+    signal?.addEventListener?.('abort', onAbort, { once: true })
+
+    try {
+      const frames = service.stream({
         query: q,
-        eventFilters: [
-          { kind: 'type', values: [...MESSAGE_TYPES] },
-          { kind: 'surface', values: ['current'] },
-        ],
-        limit: Math.min(cap, 32),
-        ...(cursor === undefined ? {} : { cursor }),
-      }, { signal })
-      for (const hit of (page.items ?? [])) {
-        // 侧栏可见性：cwd 存在且无 origin（排除子会话/侧边会话），照抄官方口径。
-        const header = hit.header
-        if (header === undefined || header.cwd === undefined || header.origin !== undefined) continue
-        if (hit.bestMatch?.surface !== 'current') continue
-        if (!MESSAGE_TYPES.has(hit.bestMatch?.type)) continue
-        if (seen.has(hit.header.id)) continue
-        seen.add(hit.header.id)
-        items.push({
-          sessionId: hit.header.id,
-          title: hit.header.title ?? '',
-          cwd: hit.header.cwd ?? '',
-          updatedAt: Number(hit.header.updatedAt ?? hit.header.time ?? 0),
-          snippet: String(hit.bestMatch.snippet ?? '').slice(0, MAX_SNIPPET),
-          seq: hit.bestMatch.seq,
-          type: hit.bestMatch.type,
-          time: hit.bestMatch.time,
-        })
-        if (items.length >= cap) break
+        // 侧栏可见性口径照抄 0.4.1 官方 searchStream：排除子会话/侧边会话与无 cwd 会话。
+        origins: [null, 'rewind'],
+        requireCwd: true,
+        fields: ['prompt', 'response'],
+        limit,
+      }, { signal: budget.signal, preferContentExcerpt: true })
+
+      for await (const frame of frames) {
+        if (frame?.type === 'done') { hasMore = frame.hasMore === true; break }
+        if (frame?.type !== 'matches' || !Array.isArray(frame.items)) continue
+        pages++
+        for (const hit of frame.items) {
+          if (items.length >= cap) break
+          if (hit === null || typeof hit !== 'object') continue
+          // 侧栏可见性兜底：requireCwd 已过滤，这里再挡一次缺失 cwd 的脏数据。
+          if (typeof hit.cwd !== 'string' || hit.cwd === '') continue
+          const id = String(hit.sessionId ?? '')
+          if (id === '' || seen.has(id)) continue
+          const match = hit.match ?? {}
+          // 只检索了 prompt/response，seq 必然是事件序号；缺 seq 的命中无法定位，丢弃。
+          if (match.seq === null || match.seq === undefined) continue
+          seen.add(id)
+          items.push({
+            sessionId: id,
+            title: hit.title ?? '',
+            cwd: hit.cwd,
+            updatedAt: Number(hit.createdAt ?? match.time ?? 0),
+            snippet: String(match.snippet ?? '').slice(0, MAX_SNIPPET),
+            seq: match.seq,
+            type: eventTypeForField(match.field),
+            time: match.time,
+          })
+        }
       }
-      cursor = page.nextCursor
-      if (cursor === undefined || (page.items ?? []).length === 0) break
-      if (items.length >= cap) { hasMore = true; break }
+    } catch (error) {
+      // 外部 signal 取消照常抛出；内部时间预算耗尽则返回已有结果并标 hasMore。
+      if (!timedOut) throw error
+      hasMore = true
+    } finally {
+      clearTimeout(timer)
+      signal?.removeEventListener?.('abort', onAbort)
     }
-    if (cursor !== undefined && items.length < cap) hasMore = true
+
     return { items, hasMore, count: items.length, pages }
   }
 
-  /** 会话内检索事件（含工具输出），返回可定位的 seq/type/time。 */
+  /**
+   * 会话内检索：走 `ctx.sessionSearch.searchSession()`。
+   * 返回可定位的 seq/type/time；items 受请求 limit 限制，total 为内核返回的全部命中数
+   * （上限为 min(COUNT_CAP, maxLimit)，默认 100），hasMore 表示还有更多命中。
+   */
   async searchEvents(request, signal) {
     signal?.throwIfAborted?.()
     const sessionId = typeof request?.sessionId === 'string' ? request.sessionId : ''
     const q = typeof request?.query === 'string' ? request.query.trim() : ''
-    if (sessionId === '' || q === '') return { items: [], count: 0 }
+    if (sessionId === '' || q === '') return { items: [], count: 0, total: 0, hasMore: false }
     const visible = await this.visibleIds(signal)
-    if (!visible.has(sessionId)) return { items: [], count: 0 }
-    const provider = this.ctx.get('sessionQuery')
+    if (!visible.has(sessionId)) return { items: [], count: 0, total: 0, hasMore: false }
+    const { service, maxLimit } = this.searchService()
+    const caps = typeof service.capabilities === 'function' ? service.capabilities() : undefined
     const cap = Math.min(Math.max(1, Number(request.limit) || MAX_EVENTS), MAX_EVENTS)
-    const COUNT_CAP = 500   // 计数上限：用户展开时才跑，但仍不能无限翻页
+    // 只搜事件字段（排除 title，title 命中没有 seq，无法定位）；内核对未索引字段会忽略。
+    const indexed = Array.isArray(caps?.indexedFields) ? caps.indexedFields : undefined
+    const fields = indexed === undefined
+      ? ['prompt', 'response', 'thinking', 'tool-call', 'tool-result']
+      : indexed.filter(field => field !== 'title')
+    const countLimit = Math.min(Math.max(cap, COUNT_CAP), maxLimit)
 
-    let cursor
-    let pages = 0
-    const items = []
-    let total = 0
-    let exhausted = false
-    // 翻页策略：items 到 cap 后不再收集，但继续翻完以数出 total（封顶 COUNT_CAP）。
-    while (!exhausted && total < COUNT_CAP && pages < MAX_PAGES * 4) {
-      signal?.throwIfAborted?.()
-      pages++
-      const page = await provider.searchEvents({
+    let result
+    try {
+      result = await service.searchSession({
         sessionId,
         query: q,
-        limit: Math.min(cap, 20),
-        ...(cursor === undefined ? {} : { cursor }),
+        ...(fields.length > 0 ? { fields } : {}),
+        limit: countLimit,
       }, { signal })
-      const hits = page.items ?? []
-      total += hits.length
-      for (const hit of (page.items ?? [])) {
-        if (items.length < cap) items.push({
-          seq: hit.seq,
-          type: hit.type,
-          time: hit.time,
-          surface: hit.surface,
-          snippet: String(hit.snippet ?? '').slice(0, MAX_SNIPPET),
-        })
+    } catch (error) {
+      // 会话不在检索存储里：按无命中处理，不让面板报错。
+      if (error?.code === 'SESSION_SEARCH_SESSION_NOT_FOUND') {
+        return { items: [], count: 0, total: 0, hasMore: false }
       }
-      cursor = page.nextCursor
-      if (cursor === undefined || hits.length === 0) exhausted = true
+      throw error
     }
-    return { items, count: items.length, total, hasMore: !exhausted }
+
+    const hits = Array.isArray(result?.items) ? result.items : []
+    const items = []
+    for (const hit of hits) {
+      if (items.length >= cap) break
+      if (hit === null || typeof hit !== 'object') continue
+      if (hit.seq === null || hit.seq === undefined) continue
+      items.push({
+        seq: hit.seq,
+        type: eventTypeForField(hit.field),
+        time: hit.time,
+        snippet: String(hit.snippet ?? '').slice(0, MAX_SNIPPET),
+      })
+    }
+    return {
+      items,
+      count: items.length,
+      total: hits.filter(hit => hit !== null && typeof hit === 'object' && hit.seq !== null && hit.seq !== undefined).length,
+      hasMore: result?.hasMore === true,
+    }
   }
 
   /** 读取某条事件 + 前后上下文，用于「跳到那一轮」。 */
@@ -164,9 +223,8 @@ export class NpieSearchXService extends TypertRemoteService {
     }, signal)
     const target = window.target ?? {}
     // SessionEventWindow 没有 before/after 字段 —— 它是 { events, startSeq, endSeq }。
-    // 之前读 window.before/after 永远拿到空数组，所以 UI 显示「上下文 0/0」。
     // 按 seq 相对 target 拆成前后两段。
-    const brief = (e) => ({ seq: e.seq, type: e.type, time: e.time, surface: e.surface })
+    const brief = (e) => ({ seq: e.seq, type: e.type, time: e.time })
     const events = Array.isArray(window.events) ? window.events : []
     // 精确行定位：按宿主 Conversation 的 conversationContextKey(kind, id) 规则，
     // 算出目标事件在 Chat DOM 上的 data-chat-node-key。客户端用它直接 scrollIntoView，

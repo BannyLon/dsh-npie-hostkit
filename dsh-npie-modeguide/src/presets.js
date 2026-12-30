@@ -8,9 +8,9 @@
  *
  * 为什么分成两份，而不是改成一个更大的「合法 id」集合：
  *
- *   - `PRESET_IDS` 是**内核自带**的四个预设。规则引擎的判据、词典里的显示名、
- *     能力差异表的基线列都锚在这四个 id 上（`cordis`、`ptc` 这些 id 本身就是
- *     能力事实的一部分）。它不能变宽 —— 变宽等于给没能力数据的 id 发合格证。
+ *   - `PRESET_IDS` 是**内核自带**的四个预设（0.4.1-alpha.1 起：智能体 ptc / 聊天 chat /
+ *     传统 standard / 极简 minimal）。规则引擎的判据、词典里的显示名、能力差异表的
+ *     基线列都锚在这四个 id 上。它不能变宽 —— 变宽等于给没能力数据的 id 发合格证。
  *   - `isModeId` 只回答「这是不是一个像样的预设 id」。用户在
  *     「设置 → Agent 预设」里自定义出来的预设（比如 `doc-writer`）必须被接受，
  *     否则插件会对着用户明明选好的默认显示「未读到默认」—— 0.2.1 及以前就是
@@ -18,8 +18,13 @@
  *
  *   两者不是替代关系：内置四个走精确名单，其余走形状校验，且最终是否采用还要
  *   看 roster（宿主实际装了哪些预设）。名单宽了，判据不能跟着宽。
+ *
+ * 0.4.1-alpha.1 的变动：内置「创造模式」（`cordis`）被移除，`cordis` 成为
+ * `standard` 的别名（宿主 `canonicalId` 把未显式声明的 `cordis` 映成 `standard`）；
+ * 新增「聊天模式」`chat`。别名不是内置预设，不进 `PRESET_IDS`，显示名在 adapter 里
+ * 单独兜底。
  */
-export const PRESET_IDS = Object.freeze(['minimal', 'standard', 'ptc', 'cordis'])
+export const PRESET_IDS = Object.freeze(['ptc', 'chat', 'standard', 'minimal'])
 
 /**
  * 这个 id 是不是内核自带的内置预设。
@@ -33,7 +38,7 @@ export function isPresetId(id) {
 /**
  * id 形状：小写字母/数字开头，允许 `-` `_`，1–64 字符。
  *
- * 与宿主预设 id 的实际形态一致（`ptc`、`standard`、`minimal`、`cordis`）。
+ * 与宿主预设 id 的实际形态一致（`ptc`、`chat`、`standard`、`minimal`）。
  * 只做形状校验，不做语义判断 —— 语义判断是 roster 的事：能列出来的才可信。
  *
  * 为什么必须有这道校验：默认模式最终会进 `agentPresets.select(id)`，也可能进

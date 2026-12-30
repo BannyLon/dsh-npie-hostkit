@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Mode Guide",
-    "description": "Not sure which of the four Agent presets to use? Describe your task in one sentence and the plugin recommends Standard / PTC / Minimal / Creative, with two verifiable sentences explaining why. The capability table is parsed from this version's preset definitions."
+    "description": "Not sure which Agent preset to use in this version? Describe your task in one sentence and the plugin recommends Agent / Chat / Legacy / Minimal, with two verifiable sentences explaining why. The capability table is parsed from this version's preset definitions."
   },
   "ui": {
     "trigger": "Mode guide",
@@ -11,7 +11,7 @@
     "sheetTitle": "Mode guide",
     "close": "Close",
     "hint": "Describe the task. Switch only if it needs a mode-exclusive tool.",
-    "mnemonic": "Default: stay put. Creative for plugins, Standard for workflows, Minimal for baselines.",
+    "mnemonic": "Default: stay put (Agent Mode does it all). Plugins live in Agent Mode too; Chat only when you name it; Legacy only when you name it; Minimal for baselines.",
     "placeholder": "e.g. Sort and rename 300 files in my Downloads folder by type",
     "inputAria": "Task description",
     "judge": "Recommend",
@@ -23,7 +23,7 @@
     "byLlm": "· model",
     "byRules": "· rules",
     "byDefault": "· current default: ",
-    "defaultTagFallback": "· default unread; using built-in PTC",
+    "defaultTagFallback": "· default unread; using built-in Agent Mode",
     "apply": "Switch to this mode",
     "keepDefault": "Keep current default",
     "keepShort": "No switch needed",
@@ -65,26 +65,28 @@
     "settingsHint": "Changes apply immediately and are written to this profile's config.",
     "settingsUnavailable": "The host is not serving this row's settings (older host, or the plugin row id does not match the settings namespace).",
     "mode_minimal": "Minimal",
-    "mode_standard": "Standard",
-    "mode_ptc": "PTC",
-    "mode_cordis": "Creative",
+    "mode_standard": "Legacy",
+    "mode_ptc": "Agent",
+    "mode_cordis": "Legacy",
     "short_minimal": "Minimal",
-    "short_standard": "Standard",
-    "short_ptc": "PTC",
-    "short_cordis": "Creative",
+    "short_standard": "Legacy",
+    "short_ptc": "Agent",
+    "short_cordis": "Legacy",
     "cap_files": "File read/write",
     "cap_search": "File search",
     "cap_shell": "Terminal",
     "cap_web": "Web search",
     "cap_subagent": "Subagents",
-    "cap_workflow": "Workflow",
     "cap_plan": "Plan mode",
     "cap_skill": "Skills",
     "cap_goal": "Goals",
     "cap_todo": "Task list",
     "cap_ptc": "execute (code mode)",
-    "cap_office": "Office documents",
     "cap_cordis": "Edit DSH itself",
-    "cap_pluginManager": "Plugin manager"
+    "cap_pluginManager": "Plugin manager",
+    "mode_chat": "Chat",
+    "short_chat": "Chat",
+    "cap_cua": "Computer use",
+    "cap_document": "Office documents"
   }
 }

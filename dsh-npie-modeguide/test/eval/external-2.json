@@ -44,7 +44,7 @@
   {
     "text": "我刚才给我的 deepseek harness 安装了一个第三方插件，请帮我卸载这个插件",
     "expect": "default",
-    "why": "包管理动作（插件管理在标准模式），不是写插件",
+    "why": "包管理动作（插件管理在传统模式），不是写插件",
     "lang": "zh",
     "origin": "real"
   },
@@ -72,14 +72,14 @@
   {
     "text": "给我设计一份详细的对比信息图，先提炼概述两边分别是什么、相同点和不同点、价值和场景、该如何选择，最后一定要做事实核查",
     "expect": "default",
-    "why": "多段落的写作 + 核查，但没有任何「用工作流 / 扇出子代理」的指令；标准模式本身就能产出",
+    "why": "多段落的写作 + 核查，但没有任何「用工作流 / 扇出子代理」的指令；传统模式本身就能产出",
     "lang": "zh",
     "origin": "real"
   },
   {
     "text": "请阅读这份安装文档，按照步骤为我安装并配置这个 CLI",
     "expect": "default",
-    "why": "按文档执行几条命令，标准模式的 bash 够用",
+    "why": "按文档执行几条命令，传统模式的 bash 够用",
     "lang": "zh",
     "origin": "real"
   },
@@ -113,35 +113,35 @@
   },
   {
     "text": "技能市场和 MCP 市场里的卡片也改成两列显示",
-    "expect": "cordis",
+    "expect": "ptc",
     "why": "改宿主界面布局，落点是插件源码",
     "lang": "zh",
     "origin": "real"
   },
   {
     "text": "修复 Escape 的既有缺陷，修完把插件版本号升级，然后把改动文件全部提交",
-    "expect": "cordis",
+    "expect": "ptc",
     "why": "修插件的缺陷 = 改插件源码；顺带提交不影响结论",
     "lang": "zh",
     "origin": "real"
   },
   {
     "text": "整体左右边距统一小一号，两边的边距要一致，左右对称：左边 20px，右边 20px",
-    "expect": "cordis",
+    "expect": "ptc",
     "why": "改界面间距，要动样式代码",
     "lang": "zh",
     "origin": "real"
   },
   {
     "text": "在隔离目录里把两个插件试迁移到新 API 并跑通",
-    "expect": "cordis",
+    "expect": "ptc",
     "why": "迁移插件到新 API = 改插件源码并验证",
     "lang": "zh",
     "origin": "real"
   },
   {
     "text": "把宿主侧的 settings 注册按新的 ctx.settings.register 改一版",
-    "expect": "cordis",
+    "expect": "ptc",
     "why": "改插件的宿主半区代码，缺 cordis 工具做不了",
     "lang": "zh",
     "origin": "real"
