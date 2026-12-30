@@ -356,32 +356,155 @@ export function matchText(query, text) {
   return { score, ranges: mergeRanges(ranges) }
 }
 
-/* ────────────────────────── 片段截取 ────────────────────────── */
+/* ────────────────────────── 摘要净化与片段截取 ────────────────────────── */
+
+/**
+ * 注入记忆块的固定标记。
+ *
+ * dsh-npie-recall 会在每条 user/message 前拼接 `<npie_facts>…</npie_facts>`，
+ * 里面固定含「[偏好·12-06] … BannyLon/dsh-npie-hostkit …」等持久化事实。
+ * 宿主 0.4.1 的 FTS5 把整条消息（含模板）写进索引且无法区分正文与注入内容，
+ * 于是搜任何在这些事实里出现过的词都会命中大量「用户从没提过」的会话。
+ *
+ * 这个正则只针对**宿主返回的摘要窗口**（不读全文、不额外 IPC）：
+ *   · 实测 `dsh-npie-hostkit` 的 220 条命中摘要：42/42 注入命中为真，178/178 真实命中为假；
+ *   · 全库 127,489 条文档：1,584/1,584 注入块覆盖，33 条（0.026%）真实文档误伤
+ *     —— 均为读取 recall 源码/审查报告时引用了这些字样。
+ * 两种记忆模板都要认：旧版 `[偏好·12-06]`、新版 `[偏好 · 12-06 · m…]` 与
+ * 窗口截到一半的 `_facts count="8">`。代价是用户手贴同格式文本会被一并滤掉。
+ */
+const INJECTED_MEMORY_MARK = /\[(?:偏好|事实|决策)\s*·|_facts\s+count=|NPIE 记忆层/iu
+
+/** 判断一段摘要是否来自注入记忆块（而非用户/助手的真实发言）。 */
+export function isInjectedMemory(snippet) {
+  return typeof snippet === 'string' && INJECTED_MEMORY_MARK.test(snippet)
+}
+
+/**
+ * 把宿主检索结果收敛成「会话 id → 真实摘要」。
+ *
+ * 三条约束一次处理完：id 非空、摘要非空、非注入记忆；同一会话只保留第一条有效摘要。
+ * 会话级与事件级共用同一个判定，避免两处口径漂移。
+ * @param {unknown} items - 宿主/远端返回的命中数组。
+ * @param {Map<string, string>} snippets - 待填充的映射。
+ * @returns {Map<string, string>} 同一个映射。
+ */
+export function collectSnippets(items, snippets = new Map()) {
+  for (const item of (Array.isArray(items) ? items : [])) {
+    if (item === null || typeof item !== 'object') continue
+    const id = String(item.sessionId ?? '')
+    const snippet = typeof item.snippet === 'string' ? item.snippet : ''
+    if (id === '' || snippet === '' || snippets.has(id) || isInjectedMemory(snippet)) continue
+    snippets.set(id, snippet)
+  }
+  return snippets
+}
+
+/**
+ * 过滤事件级检索里的注入记忆块，并重算对外展示的命中数。
+ * @param {unknown} result - searchEvents 的返回值。
+ * @returns {{ events: Array<object>, total: number }} 净化后的事件与命中数。
+ */
+export function cleanEventResult(result) {
+  const events = (Array.isArray(result?.items) ? result.items : [])
+    .filter((ev) => ev !== null && typeof ev === 'object' && !isInjectedMemory(String(ev.snippet ?? '')))
+  return { events, total: events.length }
+}
 
 /**
  * 把长片段裁到命中词附近，避免整行被撑爆。
+ *
+ * 焦点前置到窗口前 1/3（与宿主 makeSnippet 同口径）：结果行是
+ * `nowrap + text-overflow: ellipsis`，首行只显示约 60–70 字；
+ * 旧实现把焦点放在 1/2（第 60 字），关键词恰好被裁在右侧省略号外。
  * @param {string} snippet - 宿主给的摘要原文。
  * @param {string} query - 用户输入。
  * @param {number} maxChars - 最多保留多少字符。
  * @returns {{ text: string, ranges: Array<[number, number]> }} 裁剪后的文本与区间。
  */
+/**
+ * 保长归一化：逐 UTF-16 码元折叠，长度变化的字符（如 `…`→`...`、`㍱`→`hPa`）
+ * 原样保留，保证位置与原文严格一一对应。
+ *
+ * 宿主 FTS 摘要普遍以 `…` 开头，NFKC 会把它拉长 2 个字符，令整串归一化的长度
+ * 与原文不等 —— matchText 因此放弃高亮，clipSnippet 也找不到关键词锚点。
+ */
+function alignedLower(text) {
+  let out = ''
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]
+    if (ch >= '\ud800' && ch <= '\udbff' && i + 1 < text.length
+        && text[i + 1] >= '\udc00' && text[i + 1] <= '\udfff') {
+      out += ch + text[++i]
+      continue
+    }
+    const folded = normalizeText(ch)
+    out += folded.length === 1 ? folded : ch
+  }
+  return out
+}
+
+/** 在保长归一化文本上找查询词的**字面**位置（不做子序列拆分）。 */
+function literalRanges(query, text) {
+  const hay = alignedLower(text)
+  const { phrases, words } = parseSearchQuery(query)
+  const ranges = []
+  for (const term of [...phrases, ...words]) {
+    const needle = alignedLower(term)
+    if (needle === '') continue
+    const at = hay.indexOf(needle)
+    if (at >= 0) ranges.push([at, at + needle.length])
+  }
+  return mergeRanges(ranges)
+}
+
 export function clipSnippet(snippet, query, maxChars = SNIPPET_MAX_CHARS) {
   if (typeof snippet !== 'string' || snippet === '') return { text: '', ranges: [] }
   const match = matchText(query, snippet)
-  if (snippet.length <= maxChars) return { text: snippet, ranges: match.ranges }
+  // 宿主摘要含 `…` 时 matchText 会给空 ranges；用字面位置补齐，关键词照样可见可高亮。
+  const allRanges = match.ranges.length > 0 ? match.ranges : literalRanges(query, snippet)
+  if (snippet.length <= maxChars) return { text: snippet, ranges: allRanges }
 
-  // 以第一个命中点为中心开窗；没命中就从开头截。
-  const focus = match.ranges.length > 0 ? match.ranges[0][0] : 0
-  const half = Math.floor(maxChars / 2)
-  let start = Math.max(0, focus - half)
+  // 锚点取关键词字面位置：matchText 的子序列起点可能落在更早的无关字符上，
+  // 把关键词推到窗口右侧省略号外（真机实测 120 字窗口里落在第 81 字）。
+  const focus = allRanges.length > 0 ? allRanges[0][0] : 0
+  const lead = Math.max(0, Math.floor(maxChars / 3) - 1)
+  let start = Math.max(0, focus - lead)
   const end = Math.min(snippet.length, start + maxChars)
   start = Math.max(0, end - maxChars)
 
   const text = snippet.slice(start, end)
-  const ranges = mergeRanges(match.ranges
+  const ranges = mergeRanges(allRanges
     .filter(([s, e]) => e > start && s < end)
     .map(([s, e]) => [Math.max(0, s - start), Math.min(text.length, e - start)]))
   return { text, ranges }
+}
+
+/**
+ * 正文相关性：只数**可见摘要窗口内**查询词出现的次数，封顶 8。
+ *
+ * 基线 +3（命中即有效），每多一次完整词命中 +1。不按会话更新时间或文档长度
+ * 打分 —— 宿主 FTS 的 `document_length ASC` 会让短注入模板天然压过真实对话。
+ * @param {string} query - 用户输入。
+ * @param {string} clippedText - 已裁剪的摘要文本。
+ * @returns {number} 3..8 的正文分。
+ */
+export function contentRelevance(query, clippedText) {
+  if (typeof clippedText !== 'string' || clippedText === '') return 0
+  const { phrases, words } = parseSearchQuery(query)
+  const hay = normalizeText(clippedText)
+  let hits = 0
+  for (const term of [...phrases, ...words]) {
+    const needle = normalizeText(term)
+    if (needle === '') continue
+    let at = hay.indexOf(needle)
+    while (at >= 0 && hits < 5) {
+      hits += 1
+      at = hay.indexOf(needle, at + needle.length)
+    }
+    if (hits >= 5) break
+  }
+  return 3 + hits
 }
 
 /* ────────────────────────── 工作区分组 ────────────────────────── */
@@ -571,15 +694,20 @@ export function computeResults(input) {
 
     const titleMatch = matchText(trimmed, title)
     const workspaceMatch = matchText(trimmed, candidate.workspaceTitle)
-    const contentHit = typeof snippet === 'string' && snippet !== ''
+    const contentHit = typeof snippet === 'string' && snippet !== '' && !isInjectedMemory(snippet)
     if (titleMatch.score === 0 && workspaceMatch.score === 0 && !contentHit) continue
+    // 正文按可见窗口内的完整词命中次数给分（3..8），不再一律 +3 靠日期排；
+    // 同时把 clipSnippet 的结果留着给渲染用，全文路径不重复跑 matchText。
+    const clipped = contentHit ? clipSnippet(snippet, trimmed) : { text: '', ranges: [] }
+    const contentScore = contentRelevance(trimmed, clipped.text)
     scored.push({
       ...candidate,
       title,
       snippet,
+      clipped,
       score: titleMatch.score,
       titleRanges: titleMatch.ranges,
-      total: titleMatch.score * 10 + workspaceMatch.score * 2 + (contentHit ? 3 : 0),
+      total: titleMatch.score * 10 + workspaceMatch.score * 2 + (contentHit ? contentScore : 0),
     })
   }
 
@@ -619,7 +747,7 @@ export function computeResults(input) {
       label: flat ? '' : (key === UNGROUPED_KEY ? fallbackLabel('', '') : members[0].workspaceTitle),
       count: members.length,
       items: shown.map((item) => {
-        const clipped = item.snippet === undefined ? { text: '', ranges: [] } : clipSnippet(item.snippet, trimmed)
+        const clipped = item.clipped ?? { text: '', ranges: [] }
         return {
           id: String(item.row.id),
           title: item.title,
@@ -631,6 +759,7 @@ export function computeResults(input) {
           running: item.row.running === true,
           archived: item.row.archived === true,
           titleRanges: item.titleRanges,
+          total: item.total,
           snippet: clipped.text,
           snippetRanges: clipped.ranges,
           language: detectLanguage(clipped.text),
@@ -640,15 +769,13 @@ export function computeResults(input) {
   }
 
   // ⑤ 分组间也按「最好的那条」排序，避免强命中被塞到很后面。
+  // 排序键直接挂在 item 上，避免对每个分组做 scored.find 的 O(N²) 扫描。
   if (!flat) {
     groups.sort((a, b) => {
-      const best = (group) => group.items[0] ?? null
-      const ai = best(a)
-      const bi = best(b)
+      const ai = a.items[0] ?? null
+      const bi = b.items[0] ?? null
       if (ai === null || bi === null) return 0
-      const at = scored.find((s) => String(s.row.id) === ai.id)?.total ?? 0
-      const bt = scored.find((s) => String(s.row.id) === bi.id)?.total ?? 0
-      if (bt !== at) return bt - at
+      if (bi.total !== ai.total) return bi.total - ai.total
       return bi.updatedAt - ai.updatedAt
     })
   }

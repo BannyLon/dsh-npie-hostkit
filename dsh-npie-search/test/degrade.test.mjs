@@ -633,7 +633,7 @@ test('插槽注册失败不能连带跳过快捷键安装', async () => {
     register: () => () => {},
   })
   ctx.provide('locale', { getSnapshot: () => ({ active: 'zh-CN' }), subscribe: () => () => {} })
-  ctx.provide('sessions', { list: { getSnapshot: () => ({ ids: [], byId: {} }), subscribe: () => () => {} }, searchStream: async function* () { yield { type: 'done', hasMore: false, available: false, complete: true } } })
+  ctx.provide('sessions', { list: { getSnapshot: () => ({ ids: [], byId: {} }), subscribe: () => () => {} }, search: async () => ({ ok: true, value: { items: [] } }) })
   ctx.provide('workspaces', { list: { getSnapshot: () => ({ items: [], archivedSessionIds: [] }), subscribe: () => () => {} } })
   ctx.provide('uiWorkspace', { openSession() {}, unarchiveSession: async () => {} })
   ctx.provide('shortcuts', {
@@ -714,7 +714,7 @@ test('面板开不了时，侧栏按钮不能拦住宿主的点击', () => {
 })
 
 test('searchContent：远端就绪时走 searchx，回传超过 20 条的摘要', async () => {
-  // 这是「突破 20 条」的接入点判据：浏览器侧 searchStream 首屏被宿主硬限 20，
+  // 这是「突破 20 条」的接入点判据：浏览器侧 sessions.search 被宿主硬限 20，
   // dsh-npie-searchx 通过远端 cursor 翻页拿更多。远端就绪时必须优先用它。
   const exported = loadBundle()
   const prev = globalThis.__npieSearchX
@@ -729,8 +729,7 @@ test('searchContent：远端就绪时走 searchx，回传超过 20 条的摘要'
     },
   }
   try {
-    const host = { searchStream: async function* () { yield { type: 'done', hasMore: false, available: false, complete: true } } }
-    const map = await exported.searchContent(host, '关键词', new AbortController().signal)
+    const map = await exported.searchContent({ search: async () => ({ items: [] }) }, '关键词', new AbortController().signal)
     assert.equal(map.size, 60, '远端返回的 60 条要全部保留（突破 20）')
     assert.equal(got.limit, 60, '请求远端时传提速后的 limit=60（仍远超宿主 20 条上限）')
     assert.equal(got.query, '关键词')
@@ -740,39 +739,163 @@ test('searchContent：远端就绪时走 searchx，回传超过 20 条的摘要'
   }
 })
 
-test('searchContent：远端未就绪/失败时回退到宿主 sessions.searchStream', async () => {
+test('searchContent：远端未就绪/失败时回退到宿主 sessions.search', async () => {
   const exported = loadBundle()
   const prev = globalThis.__npieSearchX
-  let gotRequest = null
-  const host = {
-    searchStream: async function* (request) {
-      gotRequest = request
-      yield { type: 'matches', items: [{ sessionId: 'host1', snippet: 'host snippet', field: 'content', highlights: [] }] }
-      yield { type: 'matches', items: [{ sessionId: 'host2', snippet: 'second', field: 'content', highlights: [] }, { sessionId: 'host1', snippet: 'dup', field: 'content', highlights: [] }] }
-      yield { type: 'done', hasMore: false, available: true, complete: true }
-    },
-  }
+  const host = { search: async () => ({ ok: true, value: { items: [{ sessionId: 'host1', snippet: 'host snippet' }] } }) }
 
   globalThis.__npieSearchX = { ready: false, searchSessions: async () => { throw new Error('should not be called') } }
-  const a = await exported.searchContent(host, '  x  ', new AbortController().signal)
+  const a = await exported.searchContent(host, 'x', new AbortController().signal)
   assert.equal(a.get('host1'), 'host snippet', '未就绪时走宿主')
-  assert.equal(a.get('host2'), 'second', '多帧 matches 都要收进结果')
-  assert.equal(a.size, 2, '同一会话只保留第一条摘要')
-  assert.deepEqual(gotRequest, { query: 'x' }, '请求按 0.4.1 契约只传 query，首尾空白去掉')
 
   globalThis.__npieSearchX = { ready: true, searchSessions: async () => { throw new Error('remote down') } }
   const b = await exported.searchContent(host, 'x', new AbortController().signal)
   assert.equal(b.get('host1'), 'host snippet', '远端抛错时也回退')
 
-  // 0.4.1 已移除旧接口：只有 search 没有 searchStream 的宿主不应当再被调用。
-  let legacyCalled = false
-  const legacy = { search: async () => { legacyCalled = true; return { ok: true, value: { items: [{ sessionId: 'legacy', snippet: 'x' }] } } } }
-  const c = await exported.searchContent(legacy, 'x', new AbortController().signal)
-  assert.equal(c.size, 0, '旧 sessions.search 不再作为兜底')
-  assert.equal(legacyCalled, false, '旧 sessions.search 不应被调用')
-
   try {
     if (prev === undefined) delete globalThis.__npieSearchX
     else globalThis.__npieSearchX = prev
   } catch (_) {}
+})
+
+/**
+ * 0.4.1 真机契约：浏览器侧 `sessions.search()` 已移除，只剩 `searchStream(request, signal)`，
+ * 它产出 `{type:'matches', items}` / `{type:'done'}` 的异步帧。
+ * 旧判据只伪造 `search`，所以对「装了但搜不出正文」全绿——下面这组直接验新契约。
+ */
+function hostStream(requests, frames) {
+  return {
+    searchStream: (request, signal) => {
+      requests.push({ request, signal })
+      return (async function* () {
+        for (const frame of frames) {
+          signal?.throwIfAborted?.()
+          yield frame
+        }
+      })()
+    },
+  }
+}
+
+test('searchContent：0.4.1 只有 searchStream 时，能从 matches 帧拿到摘要', async () => {
+  const exported = loadBundle()
+  const prev = globalThis.__npieSearchX
+  delete globalThis.__npieSearchX
+  const requests = []
+  const host = hostStream(requests, [
+    { type: 'matches', items: [
+      { sessionId: 'session-7db95ff1', field: 'user/message', snippet: '…dsh-npie-hostkit…' },
+      { sessionId: 'session-7db95ff1', field: 'assistant/message', snippet: '重复命中应忽略' },
+      { sessionId: 'session-other', field: 'user/message', snippet: '…dsh-npie-hostkit…' },
+    ] },
+    { type: 'matches', items: [{ sessionId: 's3', snippet: '' }] },
+    { type: 'done', hasMore: false, available: true, complete: true },
+  ])
+  try {
+    const map = await exported.searchContent(host, ' dsh-npie-hostkit ', new AbortController().signal)
+    assert.equal(map.size, 2, '每条会话只保留一条非空摘要')
+    assert.equal(map.get('session-7db95ff1'), '…dsh-npie-hostkit…')
+    assert.equal(map.get('session-other'), '…dsh-npie-hostkit…')
+    assert.equal(requests.length, 1)
+    assert.equal(requests[0].request.query, 'dsh-npie-hostkit', '请求词要 trim')
+    assert.equal(requests[0].request.archived, 'exclude')
+    assert.equal(requests[0].request.expanded, true, 'expanded:true 才能突破 20 条上限')
+  } finally {
+    if (prev !== undefined) globalThis.__npieSearchX = prev
+  }
+})
+
+test('searchContent：远端就绪但回传空结果时，必须回退宿主 searchStream', async () => {
+  // 这条守的是本次真机事故：远端过滤口径与 0.4.1 宿主不一致时返回 0 条，
+  // 旧实现直接 return 空表，不再走宿主 ⇒ 正文关键词一律「没有匹配的会话」。
+  const exported = loadBundle()
+  const prev = globalThis.__npieSearchX
+  const requests = []
+  const host = hostStream(requests, [
+    { type: 'matches', items: [{ sessionId: 'from-host', snippet: '宿主摘要' }] },
+    { type: 'done', available: true, complete: true },
+  ])
+  globalThis.__npieSearchX = { ready: true, searchSessions: async () => ({ items: [], count: 0 }) }
+  try {
+    const map = await exported.searchContent(host, 'dsh-npie-hostkit', new AbortController().signal)
+    assert.equal(map.get('from-host'), '宿主摘要', '远端空结果不能截断降级链')
+    assert.equal(requests.length, 1)
+  } finally {
+    if (prev === undefined) delete globalThis.__npieSearchX
+    else globalThis.__npieSearchX = prev
+  }
+})
+
+test('searchContent：远端超时时也回退宿主 searchStream，且不留悬挂计时器', async () => {
+  const exported = loadBundle()
+  const prev = globalThis.__npieSearchX
+  const requests = []
+  const host = hostStream(requests, [
+    { type: 'matches', items: [{ sessionId: 'slow-host', snippet: '超时兜底' }] },
+    { type: 'done', available: true, complete: true },
+  ])
+  globalThis.__npieSearchX = {
+    ready: true,
+    searchSessions: () => new Promise(() => {}), // 永不 settle
+  }
+  try {
+    const map = await exported.searchContent(host, '关键词', new AbortController().signal)
+    assert.equal(map.get('slow-host'), '超时兜底', '远端卡住时必须超时回退')
+    assert.ok(exported.CONTENT_SEARCH_TIMEOUT_MS >= 3000, '首次索引对账需要放宽超时预算')
+  } finally {
+    if (prev === undefined) delete globalThis.__npieSearchX
+    else globalThis.__npieSearchX = prev
+  }
+})
+
+test('searchContent：远端与宿主两路都剔除注入记忆假命中', async () => {
+  const exported = loadBundle()
+  const prev = globalThis.__npieSearchX
+  const mem = '… [偏好·12-06] 6 插件同步原则：GitHub 仓库 BannyLon/dsh-npie-hostkit 是真相源…'
+  const real = '…git+https://github.com/BannyLon/dsh-npie-hostkit.git …'
+  try {
+    globalThis.__npieSearchX = {
+      ready: true,
+      searchSessions: async () => ({ items: [{ sessionId: 'fake', snippet: mem }, { sessionId: 'real', snippet: real }] }),
+    }
+    const hostA = hostStream([], [{ type: 'matches', items: [{ sessionId: 'never', snippet: real }] }])
+    const fromRemote = await exported.searchContent(hostA, 'remote-only', new AbortController().signal)
+    assert.equal(fromRemote.size, 1, '注入摘要不得进入远端结果')
+    assert.equal(fromRemote.get('real'), real)
+
+    delete globalThis.__npieSearchX
+    const hostB = hostStream([], [{ type: 'matches', items: [
+      { sessionId: 'fake', snippet: mem },
+      { sessionId: 'real', snippet: real },
+    ] }])
+    const fromHost = await exported.searchContent(hostB, 'host-only', new AbortController().signal)
+    assert.equal(fromHost.size, 1, '注入摘要不得进入宿主降级结果')
+    assert.equal(fromHost.get('real'), real)
+  } finally {
+    if (prev === undefined) delete globalThis.__npieSearchX
+    else globalThis.__npieSearchX = prev
+  }
+})
+
+test('searchContent：同一宿主实例重复查询命中缓存，零 IPC', async () => {
+  const exported = loadBundle()
+  const prev = globalThis.__npieSearchX
+  delete globalThis.__npieSearchX
+  const requests = []
+  const host = hostStream(requests, [
+    { type: 'matches', items: [{ sessionId: 'cached', snippet: '真命中' }] },
+    { type: 'done' },
+  ])
+  try {
+    const a = await exported.searchContent(host, '缓存词', new AbortController().signal)
+    const b = await exported.searchContent(host, '缓存词', new AbortController().signal)
+    assert.equal(a.get('cached'), '真命中')
+    assert.equal(b.get('cached'), '真命中')
+    assert.equal(requests.length, 1, '第二次必须命中缓存，不再发宿主请求')
+    assert.ok(exported.REMOTE_TIMEOUT_MS < exported.CONTENT_SEARCH_TIMEOUT_MS,
+      '远端超时必须短于宿主兜底超时，避免空结果拖满 4 秒')
+  } finally {
+    if (prev === undefined) delete globalThis.__npieSearchX
+    else globalThis.__npieSearchX = prev
+  }
 })

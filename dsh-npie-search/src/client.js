@@ -23,7 +23,7 @@
  */
 
 import { createSearchPanel, STYLE_TEXT } from './view.js'
-import { findTurnForSeq } from './core.js'
+import { collectSnippets, findTurnForSeq } from './core.js'
 
 /** 插件 id，与 package.json 一致。 */
 export const PKG = 'dsh-npie-search'
@@ -57,8 +57,16 @@ export const WANTED_BINDING = { code: 'KeyK', modifiers: ['primary'] }
 /** 宿主自己的搜索命令：它默认占着 ⌘K，必须由它先松手我们才抢得到。 */
 export const HOST_SEARCH_ID = 'session.search'
 
-/** 读全文检索的超时（毫秒）。宿主检索跑到一半卡住时，本地结果照常可用。 */
-export const CONTENT_SEARCH_TIMEOUT_MS = 1200
+/** 读全文检索的超时（毫秒）。首次索引对账可能超过 1.2s，留足 4s 再放弃。 */
+export const CONTENT_SEARCH_TIMEOUT_MS = 4000
+
+/** 远端主路超时：searchx 内部预算 800ms，给 1.5s 足够，别让空查询拖满 4s。 */
+export const REMOTE_TIMEOUT_MS = 1500
+
+/** 同一宿主服务实例上的查询结果缓存：命中时零 IPC。 */
+const CONTENT_CACHE = new WeakMap()
+const CONTENT_CACHE_LIMIT = 24
+const CONTENT_CACHE_TTL_MS = 30_000
 
 /** 样式标签 id。 */
 const STYLE_ID = 'npie-search-style'
@@ -182,15 +190,34 @@ export function isChineseLocale(locale) {
 
 /* ────────────────────── 全文检索 ────────────────────── */
 
+/** 按宿主服务实例隔离地读查询缓存（越界/过期一律当作未命中）。 */
+function readContentCache(sessions, q) {
+  const entry = CONTENT_CACHE.get(sessions)?.get(q)
+  if (entry === undefined || Date.now() - entry.at >= CONTENT_CACHE_TTL_MS) return undefined
+  return entry.value
+}
+
+/** 只缓存非空结果：空结果可能是索引尚未对账完成，不能把「暂空」钉死 30 秒。 */
+function writeContentCache(sessions, q, snippets) {
+  if (snippets.size === 0) return
+  let bucket = CONTENT_CACHE.get(sessions)
+  if (bucket === undefined) {
+    bucket = new Map()
+    CONTENT_CACHE.set(sessions, bucket)
+  }
+  if (bucket.size >= CONTENT_CACHE_LIMIT) bucket.delete(bucket.keys().next().value)
+  bucket.set(q, { value: snippets, at: Date.now() })
+}
+
 /**
- * 调宿主的全文检索，把结果整理成「会话 id → 摘要」。
+ * 调宿主的全文检索，把结果整理成「会话 id → 真实摘要」。
  *
- * 失败、超时、被取消都只是返回空表：本地标题匹配照常工作，
- * 用户不会因为检索挂了就看不到任何结果。
- *
- * DSH 0.4.1 起宿主接口从 `sessions.search(query, signal)`（返回 `{ items }`）
- * 改为 `sessions.searchStream(request, signal)`：异步迭代 `matches` 帧（每帧一批
- * 命中）直到 `done` 帧；首屏上限 20 条。旧接口已移除，这里按新契约消费。
+ * 0.4.1 起浏览器侧 `sessions.search()` 已被 `sessions.searchStream()` 取代：
+ * 它返回 matches / done 帧的异步流。旧契约仍保留，两条都支持。
+ * 远端 `dsh-npie-searchx` 优先，但远端空结果、失败、超时都继续回退宿主，
+ * 避免远端过滤口径与当前宿主不一致时整条检索链路静默空掉。
+ * 注入记忆块的假命中由 core.collectSnippets 统一剔除；失败、超时、被取消
+ * 都只是返回已收到的真实摘要（或空表），本地标题匹配照常工作。
  * @param {object|null} sessions - 宿主 sessions 服务。
  * @param {string} query - 查询词。
  * @param {AbortSignal} signal - 取消信号。
@@ -198,65 +225,74 @@ export function isChineseLocale(locale) {
  */
 export async function searchContent(sessions, query, signal) {
   if (typeof query !== 'string' || query.trim() === '') return new Map()
+  if (signal?.aborted) return new Map()
+  const q = query.trim()
+  if (sessions === null || typeof sessions !== 'object') return new Map()
 
-  // 优先用宿主 Remote 服务（dsh-npie-searchx）：它循环 cursor 翻页，
-  // 能突破浏览器侧 searchStream 的 20 条硬上限。
-  // 对方用 `globalThis.__npieSearchX` 暴露句柄；没装/没就绪就静默回退到宿主接口。
+  const cached = readContentCache(sessions, q)
+  if (cached !== undefined) return cached
+
+  const snippets = new Map()
+
+  // ① 远端主路（dsh-npie-searchx）：循环 cursor 翻页，突破 20 条硬上限。
+  // 对方用 `globalThis.__npieSearchX` 暴露句柄；没装/没就绪/空结果都回退宿主接口。
   const remote = globalThis?.__npieSearchX
   if (remote !== null && remote !== undefined && remote.ready === true
       && typeof remote.searchSessions === 'function') {
+    let timer
     try {
-      // 远端必须自己带超时：它没有 signal 参数，卡住时 Promise 永远不 settle，
-      // 面板就会一直停在「正在搜索…」。用 race 硬超时，慢了就回退宿主接口。
+      // 远端没有 signal 参数，卡住时 Promise 永远不 settle；用 race 硬超时。
       const result = await Promise.race([
-        remote.searchSessions({ query: query.trim(), limit: 60 }),
-        new Promise((_, reject) => setTimeout(() => reject(new Error('remote timeout')), CONTENT_SEARCH_TIMEOUT_MS)),
+        remote.searchSessions({ query: q, limit: 60 }),
+        new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('remote timeout')), REMOTE_TIMEOUT_MS) }),
       ])
-      const items = Array.isArray(result?.items) ? result.items : []
-      const snippets = new Map()
-      for (const item of items) {
-        if (item === null || typeof item !== 'object') continue
-        const id = String(item.sessionId ?? '')
-        if (id === '' || snippets.has(id)) continue
-        if (typeof item.snippet === 'string' && item.snippet !== '') snippets.set(id, item.snippet)
+      collectSnippets(result?.items, snippets)
+      if (snippets.size > 0) {
+        if (!signal?.aborted) writeContentCache(sessions, q, snippets)
+        return snippets
       }
-      return snippets
+      // 远端返回空时不能就此收工：它的过滤口径可能漏掉宿主能搜到的会话。
     } catch (_) {
-      // 远端失败就回退到宿主接口，不让面板空掉。
+      // 远端失败/超时就回退到宿主接口，不让面板空掉。
+    } finally {
+      clearTimeout(timer)
     }
   }
 
-  if (sessions === null || typeof sessions !== 'object' || typeof sessions.searchStream !== 'function') {
-    return new Map()
-  }
+  if (signal?.aborted) return snippets
 
   const timeout = new AbortController()
   const timer = setTimeout(() => timeout.abort(), CONTENT_SEARCH_TIMEOUT_MS)
   const combined = typeof AbortSignal?.any === 'function'
     ? AbortSignal.any([signal, timeout.signal].filter(Boolean))
-    : (signal || timeout.signal)
-
-  const snippets = new Map()
-  const collect = (items) => {
-    if (!Array.isArray(items)) return
-    for (const item of items) {
-      if (item === null || typeof item !== 'object') continue
-      const id = String(item.sessionId ?? '')
-      if (id === '' || snippets.has(id)) continue
-      if (typeof item.snippet === 'string' && item.snippet !== '') snippets.set(id, item.snippet)
-    }
-  }
+    : signal
 
   try {
-    for await (const frame of sessions.searchStream({ query: query.trim() }, combined)) {
-      if (frame === null || typeof frame !== 'object') continue
-      if (frame.type === 'matches') collect(frame.items)
-      else if (frame.type === 'done') break
+    if (typeof sessions.searchStream === 'function') {
+      // 0.4.1：searchStream(request, signal) → {type:'matches', items} / {type:'done'} 异步流。
+      // expanded:true 把单批上限从 20 抬到宿主的 searchExpandedLimit（默认 100）。
+      const stream = await sessions.searchStream({ query: q, archived: 'exclude', expanded: true }, combined)
+      if (stream !== null && stream !== undefined && typeof stream[Symbol.asyncIterator] === 'function') {
+        for await (const frame of stream) {
+          if (combined?.aborted) break
+          if (frame === null || typeof frame !== 'object' || frame.type !== 'matches') continue
+          collectSnippets(frame.items, snippets)
+          if (snippets.size >= 100) break
+        }
+      }
+    } else if (typeof sessions.search === 'function') {
+      // ≤0.3.0 的旧契约：sessions.search(query, signal) → {ok, value:{items}}。
+      const result = await sessions.search(q, combined)
+      if (result !== null && typeof result === 'object' && result.ok !== false) {
+        const value = result.ok === true ? result.value : result
+        collectSnippets(value?.items, snippets)
+      }
     }
+    if (!signal?.aborted) writeContentCache(sessions, q, snippets)
     return snippets
   } catch (_) {
-    // 取消、超时、宿主拒绝 —— 一律当作「没有全文结果」。
-    return new Map()
+    // 取消、超时、宿主拒绝 —— 返回已收到的片段（没有就是空表）。
+    return snippets
   } finally {
     clearTimeout(timer)
   }

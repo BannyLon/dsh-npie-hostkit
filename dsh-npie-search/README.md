@@ -27,6 +27,7 @@
 - **四个分类 + 按工作区分组**：全部 / 会话 / 工作区 / 归档；结果按工作区分组，每组标题带命中数量。
 - **每条结果带相对时间与命中片段**：如「3 天前」，关键词高亮；归档会话只在「归档」分类出现，标灰，回车可恢复。
 - **空查询也有内容看**：显示最近 10 个会话。
+- **只留真实命中**：宿主全文索引会把注入到消息里的记忆块一并索引，造成大量假命中；面板按摘要特征识别并剔除这类结果（会话级、事件级都过滤），命中数按净化后的结果重算，展示片段以关键词为锚点开窗，首行即可看到高亮。
 - **三个进阶能力**（依赖 `dsh-npie-searchx`，见下）：正文检索突破宿主 20 条上限（最多 100 条）、搜工具输出（`tool/result`）、定位到会话里的具体某一轮。
 - **失败不出事**：任何一步失败都只是「某个功能不生效」，不会白屏、不会把 App 搞挂。
 
@@ -109,8 +110,8 @@ bash <(curl -fsSL https://raw.githubusercontent.com/BannyLon/dsh-npie-hostkit/ma
 
 - **支持范围**：`package.json` 的 `dsh.engines.dsh` 声明为 `>=0.1.2-alpha.2 || >=0.1.5-rc.2 || >=0.1.7-alpha.2`。
 - **支持范围**：顶层 `engines.dsh` 声明为 `>=0.2.3-alpha.4`；桌面端 0.4.1-alpha.1 的兼容闸门以 `includePrerelease: true` 判定 semver，落在区间内。
-- **0.4.1-alpha.1 适配**：0.4.1 移除了 `sessions.search`，全文检索迁移到 `sessions.searchStream`（`matches` / `done` 帧）；已核对桌面端 `app.asar` 中 `slots`、`locale`、`sessions`、`workspaces`、`uiWorkspace`、`shortcuts`、`shell.overlay` 及快捷键协议语义仍有效；全量测试 66 项与面板探针 49 条断言通过。
-- **依赖服务**：全文检索通过配套的宿主侧服务 `dsh-npie-searchx`（Typert Remote）跨会话分页；远端未就绪或失败时自动退回宿主 `sessions.searchStream`，功能不中断。两者建议同装。
+- **0.4.1-alpha.1 适配**：0.4.1 移除了 `sessions.search`，全文检索迁移到 `sessions.searchStream`（`matches` / `done` 帧）；已核对桌面端 `app.asar` 中 `slots`、`locale`、`sessions`、`workspaces`、`uiWorkspace`、`shortcuts`、`shell.overlay` 及快捷键协议语义仍有效；全量测试 76 项与面板探针 49 条断言通过。
+- **依赖服务**：全文检索通过配套的宿主侧服务 `dsh-npie-searchx`（Typert Remote）跨会话分页；远端未就绪、失败、超时或返回空结果时自动退回宿主 `sessions.searchStream`，功能不中断。两者建议同装。
 - **构建产物**：`client.js` 由 `build.mjs` 生成，头部带 `source-sha1`；Git 安装拉仓库内已提交的产物，不跑构建。改源码后 `node build.mjs --check` 自检。
 - **已知边界**：窄屏/触屏未做真机验证；面板会缩到 `100vw - 32px`。
 
@@ -145,7 +146,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/BannyLon/dsh-npie-hostkit/ma
 | 命令注册失败 | 面板照常，只是 `⌘K` 打不开；侧栏按钮仍可点开 |
 | 改键被拒 | 同上，`⌘K` 仍归宿主 |
 | searchx 没装/没就绪 | 正文检索回退到宿主接口（限 20 条），其余功能照常 |
-| 远端检索超时 | 1.2 秒后自动回退到宿主接口，不会一直「正在搜索」 |
+| 远端检索超时 | 1.5 秒后自动回退到宿主接口，不会一直「正在搜索」 |
 | React 不兼容 | 面板不出现，控制台一条 warning |
 
 ## 已知边界
@@ -159,7 +160,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/BannyLon/dsh-npie-hostkit/ma
 ```bash
 npm run build        # 从 src/ 生成 client.js
 npm run build:check  # 校验 client.js 与 src/ 一致（交付前必跑）
-npm test             # 构建校验 + 57 条纯函数判据 + 28 条真 Chrome 断言
+npm test             # 构建校验 + 76 项测试 + 49 条面板探针断言
 npm run probe        # 只跑浏览器探针
 ```
 
